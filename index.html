@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="nl" data-theme="neon">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mangakast</title>
+<meta name="description" content="Hou je manga-collectie bij: scan de barcode, zie welke volumes ontbreken, deel je wishlist en verdien badges.">
+<meta name="theme-color" content="#0d0b1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mangakast">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: luid, speels, zelfzeker; een 14-jarige moet het "vet" vinden, niet kinderachtig.
+IDEA: de app gedraagt zich als een mangapagina: elk blok is een paneel met dikke inktrand en harde schaduw.
+PICTURE: de covers zelf zijn het beeld; reeksen als paneelraster, volumes als genummerde tegels.
+COLOUR and TYPE: drie thema's (Neon Nacht, Inkt & Papier, Shonen Vuur); Dela Gothic One voor titels, Zen Kaku Gothic New voor tekst.
+LAYOUT: één kolom voor de iPhone, vaste tabbalk onderaan met grote scanknop in het midden.
+*/
+:root{--bg:#0d0b1a;--panel:#18142e;--panel2:#221c40;--ink:#f3f0ff;--mute:#a79fcf;--acc:#ff2e88;--acc2:#22e4ff;--line:#f3f0ff;--sh:#ff2e88;--good:#3dffa8;--dot:rgba(255,255,255,.05);--onacc:#0d0b1a;
+--fd:'Dela Gothic One',Impact,system-ui,sans-serif;--fb:'Zen Kaku Gothic New',system-ui,-apple-system,sans-serif;color-scheme:dark}
+[data-theme=inkt]{--bg:#f2eee4;--panel:#fffdf7;--panel2:#ebe5d6;--ink:#121212;--mute:#5c574d;--acc:#e10600;--acc2:#121212;--line:#121212;--sh:#121212;--good:#0f8a4a;--dot:rgba(0,0,0,.09);--onacc:#fff;color-scheme:light}
+[data-theme=vuur]{--bg:#150b05;--panel:#24140a;--panel2:#33200f;--ink:#fff5e6;--mute:#d2a77d;--acc:#ff7a00;--acc2:#ffd400;--line:#fff5e6;--sh:#ff7a00;--good:#b6ff3d;--dot:rgba(255,200,120,.06);--onacc:#150b05;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 var(--fb);overflow-x:clip;min-height:100vh;
+ background-image:radial-gradient(circle,var(--dot) 1.2px,transparent 1.6px);background-size:7px 7px;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+img{display:block}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px calc(110px + env(safe-area-inset-bottom))}
+/* header */
+.top{position:relative;padding:18px 16px 14px;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:12px;overflow:hidden}
+.top::before{content:"";position:absolute;inset:-200px -100px;z-index:-1;opacity:.35;
+ background:repeating-conic-gradient(from 0deg at 85% 50%,var(--panel2) 0 4deg,transparent 4deg 9deg)}
+.logo{font:400 28px/1 var(--fd);letter-spacing:.5px;margin:0;color:var(--ink);text-shadow:3px 3px 0 var(--sh)}
+.who{font-size:13px;color:var(--mute);font-weight:700;margin-top:4px}
+.pl{margin-left:auto;background:var(--acc);color:var(--onacc);font:400 14px/1 var(--fd);padding:9px 12px;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);transform:skew(-8deg);white-space:nowrap}
+.pl span{display:inline-block;transform:skew(8deg)}
+/* panels */
+.panel{background:var(--panel);border:3px solid var(--line);box-shadow:5px 5px 0 var(--sh);border-radius:3px}
+h2{font:400 24px/1.1 var(--fd);margin:22px 0 12px}
+h3{font:400 17px/1.2 var(--fd);margin:0 0 8px}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border:3px solid var(--line);background:var(--panel2);font-weight:900;border-radius:3px;box-shadow:3px 3px 0 var(--line);transition:transform .08s}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn.pri{background:var(--acc);color:var(--onacc)}
+.btn.sec{background:var(--acc2);color:var(--onacc)}
+.btn.ghost{background:transparent;box-shadow:none}
+.btn.full{width:100%}
+.btn.danger{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:none}
+.btn svg{width:22px;height:22px}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;font-size:16px;background:var(--bg);border:3px solid var(--line);border-radius:3px}
+textarea{min-height:90px;resize:vertical}
+label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.seg{display:flex;border:3px solid var(--line);border-radius:3px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font-weight:900;padding:6px 4px}
+.seg button+button{border-left:3px solid var(--line)}
+.seg button.on{background:var(--acc);color:var(--onacc)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;padding:6px 14px;border:2px solid var(--line);border-radius:99px;background:transparent;font-weight:700;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg)}
+/* series grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
+@media(max-width:380px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}}
+.card{background:none;border:0;padding:0;text-align:left;display:block;width:100%}
+.cov{position:relative;isolation:isolate;aspect-ratio:2/3;background:var(--panel2);border:3px solid var(--line);box-shadow:5px 5px 0 var(--sh);overflow:hidden;border-radius:2px}
+.cov img{width:100%;height:100%;object-fit:cover}
+.cov .ph{position:absolute;inset:0;display:grid;place-items:center;padding:10px;text-align:center;font:400 18px/1.15 var(--fd);color:var(--ink);
+ background:repeating-linear-gradient(135deg,var(--panel2) 0 10px,var(--panel) 10px 20px)}
+.badge-c{position:absolute;top:8px;left:-4px;background:var(--good);color:#000;font:400 12px/1 var(--fd);padding:6px 10px 6px 12px;border:2px solid #000;transform:rotate(-4deg)}
+.badge-g{position:absolute;top:8px;right:6px;background:var(--acc);color:var(--onacc);font-weight:900;font-size:12px;padding:3px 8px;border:2px solid var(--line);border-radius:99px}
+.card .t{font-weight:900;margin-top:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bar{height:10px;border:2px solid var(--line);border-radius:2px;margin-top:6px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;background:repeating-linear-gradient(-45deg,var(--acc) 0 6px,var(--acc2) 6px 12px)}
+.card .n{font-size:13px;color:var(--mute);font-weight:700;margin-top:4px}
+/* empty */
+.empty{padding:28px 20px;text-align:center;margin-top:18px}
+.empty .big{font:400 30px/1.1 var(--fd);margin:6px 0 10px}
+/* series detail */
+.back{display:inline-flex;align-items:center;gap:6px;background:none;border:0;font-weight:900;min-height:44px;padding:0;color:var(--mute)}
+.hero{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:start;margin-top:6px}
+.hero h1{font:400 26px/1.1 var(--fd);margin:0 0 6px;text-wrap:balance}
+.stat3{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-weight:700;font-size:14px}
+.stat3 b{font:400 20px/1 var(--fd);display:block;color:var(--acc)}
+.vols{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:10px;margin-top:8px}
+.vol{position:relative;aspect-ratio:2/3;border:3px solid var(--line);border-radius:2px;background:var(--panel);display:grid;place-items:center;font:400 20px/1 var(--fd);padding:0;overflow:hidden}
+.vol img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.vol span{position:relative;text-shadow:2px 2px 0 var(--bg)}
+.vol.own{background:var(--acc);color:var(--onacc);box-shadow:3px 3px 0 var(--line)}
+.vol.own span{text-shadow:none}
+.vol.own:has(img) span{color:#fff;text-shadow:2px 2px 0 #000}
+.vol.wish{border-style:dashed;color:var(--acc2)}
+.vol.miss{opacity:.45;border-style:dotted}
+.vol .rd{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;background:var(--good);border:2px solid #000}
+.vol .st{position:absolute;top:2px;right:4px;font-size:13px}
+.vol.add{border-style:dashed;color:var(--mute);font-size:26px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:18px;border:2px solid var(--line);vertical-align:-4px;margin-right:5px}
+.score{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.score button{min-height:40px;border:2px solid var(--line);background:transparent;font-weight:900;padding:0;border-radius:2px}
+.score button.on{background:var(--acc2);color:var(--onacc)}
+.sect{padding:16px;margin-top:18px}
+/* sheets & dialogs */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+.sheet{width:100%;max-width:720px;max-height:92vh;overflow:auto;background:var(--bg);border-top:4px solid var(--line);border-radius:14px 14px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));animation:up .22s cubic-bezier(.2,.9,.3,1.2)}
+.sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sheet .hd h2{margin:0;flex:1}
+.x{width:44px;height:44px;border:3px solid var(--line);background:var(--panel);border-radius:50%;font-weight:900;font-size:20px;line-height:1}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+.opt{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center;width:100%;text-align:left;padding:14px;margin-top:12px;background:var(--panel);border:3px solid var(--line);box-shadow:4px 4px 0 var(--sh);border-radius:3px}
+.opt svg{width:44px;height:44px;color:var(--acc)}
+.opt b{font:400 17px/1.2 var(--fd);display:block}
+.opt small{color:var(--mute);font-size:14px}
+#reader{width:100%;border:3px solid var(--line);background:#000;min-height:240px;overflow:hidden;border-radius:3px}
+#reader video{width:100%!important;display:block}
+.found{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;margin-top:14px;padding:12px}
+.found .cov{box-shadow:3px 3px 0 var(--sh)}
+.res{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;padding:8px;margin-top:10px;background:var(--panel);border:2px solid var(--line);border-radius:3px}
+.res .cov{border-width:2px;box-shadow:none}
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--bg);font-weight:900;padding:12px 18px;border-radius:3px;border:3px solid var(--acc);box-shadow:4px 4px 0 var(--acc);max-width:90vw;animation:pop .25s}
+@keyframes pop{from{transform:translate(-50%,20px) scale(.9);opacity:0}}
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--panel);border-top:3px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+.tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--mute);min-height:52px;justify-content:center;padding:0}
+.tab svg{width:26px;height:26px}
+.tab.on{color:var(--acc)}
+.tab.plus{transform:translateY(-14px)}
+.tab.plus .c{width:64px;height:64px;border-radius:50%;background:var(--acc);color:var(--onacc);border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);display:grid;place-items:center}
+.tab.plus .c svg{width:34px;height:34px}
+/* stats */
+.power{position:relative;overflow:hidden;text-align:center;padding:26px 16px 22px;margin-top:10px}
+.power::before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(var(--panel2) 0 5deg,transparent 5deg 12deg);animation:spin 40s linear infinite;z-index:0}
+.power>*{position:relative}
+.power .lbl{font-weight:900;letter-spacing:1px;color:var(--mute);font-size:13px}
+.power .num{font:400 clamp(48px,15vw,76px)/1 var(--fd);color:var(--acc);text-shadow:4px 4px 0 var(--line);margin:6px 0}
+.power .rank{display:inline-block;background:var(--ink);color:var(--bg);font:400 15px/1 var(--fd);padding:8px 14px;transform:skew(-8deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.tile{padding:12px 10px}
+.tile b{font:400 26px/1 var(--fd);display:block;white-space:nowrap}
+.tile span{font-size:12px;font-weight:700;color:var(--mute)}
+@media(max-width:400px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hb{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;gap:10px;align-items:center;margin:8px 0;font-weight:700;font-size:14px}
+.hb .b{height:16px;border:2px solid var(--line);background:var(--bg)}
+.hb .b i{display:block;height:100%;background:var(--acc2)}
+.hb em{font-style:normal;text-align:right}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;margin-top:8px}
+.bd{text-align:center;padding:12px 8px;font-size:12px}
+.bd .m{width:56px;height:56px;margin:0 auto 8px;display:grid;place-items:center;border:3px solid var(--line);transform:rotate(45deg);background:var(--acc)}
+.bd .m svg{transform:rotate(-45deg);width:28px;height:28px;color:var(--onacc)}
+.bd b{display:block;font-size:13px}
+.bd.lock{opacity:.4}.bd.lock .m{background:var(--panel2)}
+/* badge pop */
+.burst{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(0,0,0,.75);animation:fade .2s}
+.burst .rays{position:absolute;width:200vmax;height:200vmax;background:repeating-conic-gradient(var(--acc) 0 4deg,transparent 4deg 10deg);opacity:.35;animation:spin 8s linear infinite}
+.burst .box{position:relative;text-align:center;padding:26px 22px;max-width:320px;animation:boom .5s cubic-bezier(.2,1.6,.4,1)}
+.burst .box .m{width:88px;height:88px}
+.burst .box .m svg{width:44px;height:44px}
+.burst .k{font:400 30px/1.05 var(--fd);color:var(--acc);text-shadow:3px 3px 0 var(--line);margin:14px 0 6px}
+@keyframes boom{from{transform:scale(.2) rotate(-12deg);opacity:0}}
+.flash{animation:flash .5s}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--acc2)}100%{box-shadow:0 0 0 18px transparent}}
+.banner{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-top:14px;font-size:14px;font-weight:700}
+.banner .btn{min-height:40px;padding:6px 12px;font-size:14px}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.th{padding:0;border:3px solid var(--line);border-radius:3px;background:none;overflow:hidden;text-align:left}
+.th .sw{height:64px;position:relative}
+.th .sw i{position:absolute;width:38px;height:38px;border:3px solid #000;bottom:-8px}
+.th b{display:block;padding:8px;font-size:13px}
+.th.on{outline:4px solid var(--acc);outline-offset:2px}
+pre.sharetxt{white-space:pre-wrap;background:var(--panel);border:2px solid var(--line);padding:12px;font:14px/1.45 var(--fb)}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1 class="logo">MANGAKAST</h1><div class="who" id="who">Mijn collectie</div></div>
+  <button class="pl" id="plchip" data-act="go" data-v="stats" aria-label="Power level"><span>PL 0</span></button>
+</header>
+<main class="wrap" id="main"><p class="mute">Laden…</p></main>
+<nav class="tabs"><div class="in" id="tabs"></div></nav>
+<div id="layer"></div>
+<script>
+{
+const VERSION='1.0';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const fmtN=n=>Number(n||0).toLocaleString('nl-BE');
+const eur=n=>'€ '+Number(n||0).toLocaleString('nl-BE',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+/* ---------- icons ---------- */
+const I={
+grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="3" y="3" width="8" height="10"/><rect x="13" y="3" width="8" height="6"/><rect x="13" y="11" width="8" height="10"/><rect x="3" y="15" width="8" height="6"/></svg>',
+star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.3L12 17.1l-5.7 3.1 1.2-6.3-4.7-4.4 6.4-.8z"/></svg>',
+plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>',
+bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+scan:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 14V6h8M34 6h8v8M42 34v8h-8M14 42H6v-8"/><path d="M14 14v20M19 14v20M25 14v20M29 14v20M34 14v20" stroke-width="3"/></svg>',
+cam:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M5 15h9l4-6h12l4 6h9v24H5z"/><circle cx="24" cy="26" r="8"/></svg>',
+search:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"><circle cx="21" cy="21" r="13"/><path d="M31 31l11 11"/></svg>',
+pen:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M8 40l3-11L33 7l8 8-22 22zM28 12l8 8"/></svg>',
+book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M4 4h7v16H4zM13 4h7v16h-7z"/></svg>',
+trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M7 3h10v6a5 5 0 01-10 0zM12 14v4M8 21h8M7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5"/></svg>',
+eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5z"/></svg>',
+heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z"/></svg>',
+back:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v8h14v-8"/></svg>'
+};
+
+/* ---------- opslag (IndexedDB, met localStorage als reserve) ---------- */
+const DB={db:null,
+ open(){return new Promise(res=>{try{const r=indexedDB.open('mangakast',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})},
+ get(){if(this.db)return new Promise(res=>{try{const q=this.db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}});try{return Promise.resolve(JSON.parse(localStorage.getItem('mangakast')))}catch(e){return Promise.resolve(null)}},
+ set(v){const plain=JSON.parse(JSON.stringify(v));if(this.db)return new Promise(res=>{try{const tx=this.db.transaction('kv','readwrite');tx.objectStore('kv').put(plain,'state');tx.oncomplete=res;tx.onerror=res}catch(e){res()}});try{localStorage.setItem('mangakast',JSON.stringify(plain))}catch(e){}return Promise.resolve()}
+};
+const blank=()=>({v:1,profile:{name:'',theme:'neon'},series:[],vols:[],badges:{},lastBackup:null,hideInstall:false});
+let S=blank();
+let view={v:'collectie',sid:null};
+let filt={q:'',f:'alles',sort:'recent'};
+
+/* ---------- afgeleide info ---------- */
+const volsOf=sid=>S.vols.filter(v=>v.sid===sid);
+function info(s){
+  const vs=volsOf(s.id),own=vs.filter(v=>v.status==='own'),wish=vs.filter(v=>v.status==='wish');
+  const ownN=new Set(own.map(v=>v.n).filter(n=>n>0));
+  const maxOwn=ownN.size?Math.max(...ownN):0;
+  const upto=Math.max(s.total||0,maxOwn);
+  const gaps=[],todo=[];
+  for(let i=1;i<=upto;i++){if(!ownN.has(i))(i<maxOwn?gaps:todo).push(i)}
+  const complete=!!s.total&&own.length>0&&[...Array(s.total)].every((_,i)=>ownN.has(i+1));
+  return{vs,own,wish,ownN,maxOwn,gaps,todo,complete,read:own.filter(v=>v.read).length};
+}
+function totals(){
+  const own=S.vols.filter(v=>v.status==='own');
+  const read=own.filter(v=>v.read).length;
+  const inf=S.series.map(s=>[s,info(s)]);
+  const complete=inf.filter(([,i])=>i.complete).length;
+  const value=own.reduce((a,v)=>a+(+v.price||0),0);
+  const genres={};S.series.forEach(s=>{if(volsOf(s.id).some(v=>v.status==='own'))(s.genres||[]).forEach(g=>genres[g]=(genres[g]||0)+volsOf(s.id).filter(v=>v.status==='own').length)});
+  const scored=S.series.filter(s=>s.score).length;
+  const wish=S.vols.filter(v=>v.status==='wish').length;
+  const nBadges=Object.keys(S.badges).length;
+  const pl=own.length*100+read*50+complete*1000+S.series.length*150+nBadges*250;
+  return{own:own.length,read,complete,value,genres,scored,wish,series:S.series.length,pl,inf};
+}
+const RANKS=[[0,'Rookie'],[1500,'Verzamelaar'],[5000,'Kenner'],[12000,'Veteraan'],[25000,'Elite'],[50000,'Legende'],[100000,'Mythisch']];
+const rank=pl=>RANKS.filter(r=>pl>=r[0]).pop()[1];
+const GNL={Action:'Actie',Adventure:'Avontuur',Comedy:'Komedie',Drama:'Drama',Ecchi:'Ecchi',Fantasy:'Fantasy',Horror:'Horror','Mahou Shoujo':'Magical girl',Mecha:'Mecha',Music:'Muziek',Mystery:'Mysterie',Psychological:'Psychologisch',Romance:'Romantiek','Sci-Fi':'Sci-fi','Slice of Life':'Dagelijks leven',Sports:'Sport',Supernatural:'Bovennatuurlijk',Thriller:'Thriller'};
+
+/* ---------- badges ---------- */
+const BADGES=[
+ ['eerste','Eerste volume','Je eerste manga staat erin',I.book,t=>t.own>=1],
+ ['tien','Tiental','10 volumes in bezit',I.book,t=>t.own>=10],
+ ['vijftig','Halve eeuw','50 volumes in bezit',I.book,t=>t.own>=50],
+ ['honderd','Honderdklapper','100 volumes in bezit',I.trophy,t=>t.own>=100],
+ ['250','Boekenkast-boss','250 volumes in bezit',I.trophy,t=>t.own>=250],
+ ['compleet','Reeks compleet!','Een volledige reeks in bezit',I.trophy,t=>t.complete>=1],
+ ['trio','Hattrick','3 complete reeksen',I.trophy,t=>t.complete>=3],
+ ['reeksen','Multiverse','10 verschillende reeksen',I.grid,t=>t.series>=10],
+ ['lezer','Bladzijdevreter','25 volumes gelezen',I.eye,t=>t.read>=25],
+ ['lezer100','Leesmachine','100 volumes gelezen',I.eye,t=>t.read>=100],
+ ['criticus','Criticus','5 reeksen een score gegeven',I.star,t=>t.scored>=5],
+ ['genres','Genre-hopper','5 verschillende genres',I.bolt,t=>Object.keys(t.genres).length>=5],
+ ['dromer','Dromer','10 volumes op je wishlist',I.heart,t=>t.wish>=10],
+ ['backup','Veilig bewaard','Een back-up gemaakt',I.shield,()=>!!S.lastBackup]
+];
+function checkBadges(){
+  const t=totals();const nieuw=[];
+  for(const b of BADGES){if(!S.badges[b[0]]&&b[4](t)){S.badges[b[0]]=today();nieuw.push(b)}}
+  if(nieuw.length){DB.set(S);nieuw.forEach((b,i)=>setTimeout(()=>showBurst(b),i*2600+300))}
+}
+function showBurst(b){
+  const el=document.createElement('div');el.className='burst';
+  el.innerHTML=`<div class="rays"></div><div class="box panel"><div class="bd"><div class="m">${b[3]}</div></div><div class="k">NIEUWE BADGE!</div><h3>${esc(b[1])}</h3><p class="mute small">${esc(b[2])}</p><button class="btn pri full">Vet!</button></div>`;
+  el.addEventListener('click',()=>el.remove());document.body.appendChild(el);
+  try{navigator.vibrate&&navigator.vibrate([40,40,80])}catch(e){}
+}
+
+/* ---------- opslaan + render ---------- */
+async function save(){await DB.set(S);checkBadges();render()}
+function toast(msg){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function applyTheme(){document.documentElement.dataset.theme=S.profile.theme||'neon';const m=document.querySelector('meta[name=theme-color]');const bg=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();if(m&&bg)m.content=bg}
+
+function coverHTML(src,title,lazy=true){
+  return src?`<img src="${esc(src)}" alt="" ${lazy?'loading="lazy"':''} onerror="this.remove()"><div class="ph" style="z-index:-1">${esc(title)}</div>`:`<div class="ph">${esc(title)}</div>`;
+}
+function render(){
+  applyTheme();
+  const t=totals();
+  $('#who').textContent=S.profile.name?`${S.profile.name}'s collectie`:'Mijn collectie';
+  $('#plchip').innerHTML=`<span>PL ${fmtN(t.pl)}</span>`;
+  const tabs=[['collectie','Collectie',I.grid],['wishlist','Wishlist',I.star],['add','Toevoegen',I.plus],['stats','Power',I.bolt],['instellingen','Instellingen',I.gear]];
+  $('#tabs').innerHTML=tabs.map(([k,l,ic])=>k==='add'?`<button class="tab plus" data-act="add" aria-label="Manga toevoegen"><span class="c">${ic}</span></button>`:`<button class="tab ${view.v===k||(k==='collectie'&&view.v==='reeks')?'on':''}" data-act="go" data-v="${k}">${ic}<span>${l}</span></button>`).join('');
+  const m=$('#main');
+  if(view.v==='reeks'){const s=S.series.find(x=>x.id===view.sid);if(s){m.innerHTML=vSeries(s);return}view.v='collectie'}
+  m.innerHTML=({collectie:vColl,wishlist:vWish,stats:vStats,instellingen:vSet}[view.v]||vColl)(t);
+  if(view.v==='stats')countUp(t.pl);
+}
+function go(v,sid=null,push=true){view={v,sid};render();window.scrollTo(0,0);if(push)history.pushState(view,'',v==='reeks'?`#reeks-${sid}`:`#${v}`)}
+window.addEventListener('popstate',e=>{closeLayer();const st=e.state||routeFromHash();view=st;render()});
+function routeFromHash(){const h=location.hash.slice(1);if(h.startsWith('reeks-'))return{v:'reeks',sid:h.slice(6)};return{v:['collectie','wishlist','stats','instellingen'].includes(h)?h:'collectie',sid:null}}
+
+/* ---------- views ---------- */
+function vColl(t){
+  const banners=[];
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(ios&&!standalone&&!S.hideInstall)banners.push(`<div class="banner panel"><div class="grow">Zet Mangakast op je beginscherm: tik in Safari op ${I.share.replace('<svg','<svg width="16" height="16" style="vertical-align:-3px"')} Deel en kies <b>Zet op beginscherm</b>.</div><button class="btn ghost" data-act="hideinstall">OK</button></div>`);
+  const days=S.lastBackup?Math.floor((Date.now()-new Date(S.lastBackup))/864e5):null;
+  if(t.own>=5&&(days===null||days>=14))banners.push(`<div class="banner panel"><div class="grow">${days===null?'Je hebt nog geen back-up.':`Laatste back-up: ${days} dagen geleden.`} Bewaar je collectie veilig.</div><button class="btn sec" data-act="export">Back-up</button></div>`);
+  if(!S.series.length)return banners.join('')+`<div class="empty panel"><div class="big">Je kast is nog leeg</div><p class="mute">Scan de barcode achteraan een manga en hij staat er meteen in, met cover en al.</p><button class="btn pri full" data-act="scan">${I.scan} Scan je eerste manga</button><p style="margin:12px 0 0"><button class="btn ghost" data-act="add">Of kies een andere manier</button></p></div>`;
+  let list=t.inf;
+  const q=norm(filt.q);if(q)list=list.filter(([s])=>norm(s.title+' '+(s.author||'')).includes(q));
+  if(filt.f==='gaten')list=list.filter(([,i])=>i.gaps.length);
+  if(filt.f==='compleet')list=list.filter(([,i])=>i.complete);
+  if(filt.f==='bezig')list=list.filter(([,i])=>!i.complete&&i.own.length);
+  if(filt.f==='ongelezen')list=list.filter(([,i])=>i.read<i.own.length);
+  const sorts={recent:(a,b)=>(b[0].updated||0)-(a[0].updated||0),az:(a,b)=>a[0].title.localeCompare(b[0].title,'nl'),meeste:(a,b)=>b[1].own.length-a[1].own.length,score:(a,b)=>(b[0].score||0)-(a[0].score||0)};
+  list=[...list].sort(sorts[filt.sort]);
+  const chip=(k,l)=>`<button class="chip ${filt.f===k?'on':''}" data-act="filt" data-f="${k}">${l}</button>`;
+  return banners.join('')+`<h2>${fmtN(t.own)} volumes · ${t.series} reeksen</h2>
+  <div class="row"><input id="q" type="search" placeholder="Zoek in je collectie" value="${esc(filt.q)}" class="grow" style="flex:1 1 180px">
+  <select id="sort" style="flex:0 0 130px" aria-label="Sorteren">${[['recent','Recent'],['az','A-Z'],['meeste','Meeste'],['score','Score']].map(([k,l])=>`<option value="${k}" ${filt.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="chips" style="margin-top:10px">${chip('alles','Alles')}${chip('bezig','Bezig')}${chip('gaten','Met gaten')}${chip('compleet','Compleet')}${chip('ongelezen','Nog lezen')}</div>
+  ${list.length?`<div class="grid" style="margin-top:6px">${list.map(([s,i])=>{const tot=s.total||Math.max(i.maxOwn,i.own.length);const pct=tot?Math.min(100,Math.round(i.ownN.size/tot*100)):0;
+    return `<button class="card" data-act="open" data-id="${s.id}"><div class="cov">${coverHTML(s.cover,s.title)}${i.complete?'<div class="badge-c">COMPLEET</div>':''}${i.gaps.length?`<div class="badge-g">${i.gaps.length} ${i.gaps.length===1?'gat':'gaten'}</div>`:''}</div>
+    <div class="t">${esc(s.title)}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="n">${i.own.length}${s.total?' / '+s.total:''} in bezit${i.read?` · ${i.read} gelezen`:''}</div></button>`}).join('')}</div>`:`<p class="mute">Niets gevonden.</p>`}`;
+}
+function vSeries(s){
+  const i=info(s);
+  const maxWish=Math.max(0,...i.wish.map(v=>v.n||0));
+  const N=Math.max(s.total||0,i.maxOwn,maxWish,1);
+  const byN={};i.vs.forEach(v=>{if(v.n>0)byN[v.n]=v});
+  const tiles=[];
+  for(let n=1;n<=N;n++){const v=byN[n];const cls=v?(v.status==='own'?'own':'wish'):'miss';
+    tiles.push(`<button class="vol ${cls}" data-act="vol" data-n="${n}" aria-label="Volume ${n}">${v&&v.cover?`<img src="${esc(v.cover)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span>${n}</span>${v&&v.read?'<i class="rd" title="gelezen"></i>':''}${cls==='wish'?'<i class="st">★</i>':''}</button>`)}
+  if(!s.total)tiles.push(`<button class="vol add" data-act="vol" data-n="${N+1}" aria-label="Volgend volume">+</button>`);
+  const loose=i.vs.filter(v=>!(v.n>0));
+  return `<button class="back" data-act="back">${I.back} Collectie</button>
+  <div class="hero"><div class="cov">${coverHTML(s.cover,s.title,false)}</div><div>
+   <h1>${esc(s.title)}</h1><div class="mute small">${esc([s.author,s.publisher].filter(Boolean).join(' · '))}</div>
+   <div class="stat3"><div><b>${i.own.length}${s.total?'/'+s.total:''}</b>in bezit</div><div><b>${i.read}</b>gelezen</div><div><b>${s.score||'–'}</b>score</div></div>
+   ${i.complete?'<p style="margin:10px 0 0"><span class="badge-c" style="position:static;display:inline-block">REEKS COMPLEET</span></p>':''}
+  </div></div>
+  <div class="sect panel">
+   <h3>Volumes</h3>
+   ${i.gaps.length?`<p class="small" style="margin:0 0 4px"><b style="color:var(--acc)">Ontbreekt:</b> ${i.gaps.join(', ')}</p>`:''}
+   ${i.todo.length&&s.total?`<p class="small mute" style="margin:0 0 4px">Nog te halen: ${rangeText(i.todo)}</p>`:''}
+   <div class="vols">${tiles.join('')}</div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>In bezit</span><span><i style="border-style:dashed"></i>Wishlist</span><span><i style="opacity:.5;border-style:dotted"></i>Ontbreekt</span><span><i style="background:var(--good);border-radius:50%;width:14px;height:14px"></i>Gelezen</span></div>
+   ${loose.length?`<p class="small mute">Zonder nummer: ${loose.map(v=>`<button class="chip" data-act="volid" data-id="${v.id}">${esc(v.title||'volume')}</button>`).join(' ')}</p>`:''}
+   <div class="row" style="margin-top:14px"><button class="btn sec grow" data-act="range">Meerdere volumes</button><button class="btn grow" data-act="allread">Alles gelezen</button></div>
+  </div>
+  <div class="sect panel">
+   <h3>Mijn score</h3>
+   <div class="score">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="${s.score===n?'on':''}" data-act="score" data-n="${n}">${n}</button>`).join('')}</div>
+   <label class="f" for="s-chars">Favoriete personages</label><input id="s-chars" data-sf="chars" value="${esc(s.chars)}" placeholder="Wie is jouw favoriet?">
+   <label class="f" for="s-notes">Commentaar</label><textarea id="s-notes" data-sf="notes" placeholder="Wat vind je ervan? Beste moment, waarom je het aanraadt…">${esc(s.notes)}</textarea>
+  </div>
+  <div class="sect panel">
+   <h3>Reeksgegevens</h3>
+   <label class="f" for="s-title">Titel</label><input id="s-title" data-sf="title" value="${esc(s.title)}">
+   <label class="f" for="s-total">Totaal aantal volumes <span class="mute small">(leeg als de reeks nog loopt)</span></label><input id="s-total" data-sf="total" type="number" inputmode="numeric" min="0" value="${s.total||''}">
+   <label class="f" for="s-author">Auteur</label><input id="s-author" data-sf="author" value="${esc(s.author)}">
+   <label class="f" for="s-genres">Genres <span class="mute small">(met komma's)</span></label><input id="s-genres" data-sf="genres" value="${esc((s.genres||[]).join(', '))}">
+   <div class="row" style="margin-top:14px"><label class="btn grow" style="cursor:pointer">${I.cam.replace('viewBox','width="22" height="22" viewBox')} Cover-foto<input type="file" accept="image/*" capture="environment" data-act-file="scover" hidden></label><button class="btn grow" data-act="enrich">Info ophalen</button></div>
+   <button class="btn danger full" style="margin-top:14px" data-act="delseries">Reeks verwijderen</button>
+  </div>`;
+}
+function rangeText(a){const out=[];let st=a[0],pr=a[0];for(let k=1;k<=a.length;k++){if(a[k]===pr+1){pr=a[k];continue}out.push(st===pr?`${st}`:`${st}–${pr}`);st=pr=a[k]}return out.join(', ')}
+function wishData(){
+  return S.series.map(s=>{const i=info(s);return{s,wish:i.wish.filter(v=>v.n>0).map(v=>v.n).sort((a,b)=>a-b),gaps:i.gaps.filter(n=>!i.wish.some(v=>v.n===n)),loose:i.wish.filter(v=>!(v.n>0))}}).filter(x=>x.wish.length||x.gaps.length||x.loose.length);
+}
+function vWish(){
+  const d=wishData();
+  if(!d.length)return `<h2>Wishlist</h2><div class="empty panel"><div class="big">Nog geen wensen</div><p class="mute">Open een reeks en tik op een volume dat je nog niet hebt om het op je wishlist te zetten. Ontbrekende volumes verschijnen hier ook vanzelf.</p></div>`;
+  return `<h2>Wishlist</h2><p class="mute" style="margin-top:-4px">Handig voor verjaardagen en Sinterklaas. Deel de lijst via WhatsApp, Berichten of mail.</p>
+  <button class="btn pri full" data-act="sharewish">${I.share} Deel mijn wishlist</button>
+  ${d.map(x=>`<div class="sect panel" style="display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:start;cursor:pointer" data-act="open" data-id="${x.s.id}">
+   <div class="cov" style="box-shadow:3px 3px 0 var(--sh);border-width:2px">${coverHTML(x.s.cover,'')}</div>
+   <div><h3>${esc(x.s.title)}</h3>
+   ${x.wish.length?`<div class="small"><b style="color:var(--acc2)">Gewenst:</b> vol. ${rangeText(x.wish)}</div>`:''}
+   ${x.loose.length?`<div class="small"><b style="color:var(--acc2)">Gewenst:</b> ${x.loose.map(v=>esc(v.title||'volume')).join(', ')}</div>`:''}
+   ${x.gaps.length?`<div class="small"><b style="color:var(--acc)">Ontbreekt:</b> vol. ${rangeText(x.gaps)}</div>`:''}</div></div>`).join('')}`;
+}
+function wishText(){
+  const d=wishData();const nm=S.profile.name;
+  return `${nm?nm+"'s":'Mijn'} manga-wishlist\n\n`+d.map(x=>{const n=[...new Set([...x.wish,...x.gaps])].sort((a,b)=>a-b);return `• ${x.s.title}${n.length?' – vol. '+rangeText(n):''}${x.loose.length?' + '+x.loose.map(v=>v.title||'volume').join(', '):''}`}).join('\n')+`\n\n(gemaakt met Mangakast)`;
+}
+function vStats(t){
+  const g=Object.entries(t.genres).sort((a,b)=>b[1]-a[1]).slice(0,6);const gmax=g.length?g[0][1]:1;
+  const top=t.inf.map(([s,i])=>[s,i.own.length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5);const tmax=top.length?top[0][1]:1;
+  const next=RANKS.find(r=>r[0]>t.pl);
+  return `<div class="power panel"><div class="lbl">POWER LEVEL</div><div class="num" id="plnum">0</div><div class="rank">${rank(t.pl)}</div>
+   ${next?`<p class="small mute" style="margin:12px 0 0">Nog ${fmtN(next[0]-t.pl)} tot <b>${next[1]}</b></p>`:''}</div>
+  <div class="tiles">
+   <div class="tile panel"><b>${fmtN(t.own)}</b><span>volumes</span></div>
+   <div class="tile panel"><b>${t.series}</b><span>reeksen</span></div>
+   <div class="tile panel"><b>${t.own?Math.round(t.read/t.own*100):0}%</b><span>gelezen</span></div>
+   <div class="tile panel"><b>${t.complete}</b><span>compleet</span></div>
+   <div class="tile panel"><b>${t.wish}</b><span>op wishlist</span></div>
+   <div class="tile panel"><b style="font-size:20px">${t.value?eur(t.value):'–'}</b><span>waarde${t.value?'':' (vul prijzen in)'}</span></div>
+  </div>
+  ${g.length?`<div class="sect panel"><h3>Top genres</h3>${g.map(([k,n])=>`<div class="hb"><span>${esc(k)}</span><div class="b"><i style="width:${Math.round(n/gmax*100)}%"></i></div><em>${n}</em></div>`).join('')}</div>`:''}
+  ${top.length?`<div class="sect panel"><h3>Grootste reeksen</h3>${top.map(([s,n])=>`<div class="hb"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span><div class="b"><i style="width:${Math.round(n/tmax*100)}%;background:var(--acc)"></i></div><em>${n}</em></div>`).join('')}</div>`:''}
+  <h2>Badges <span class="mute" style="font-size:16px">${Object.keys(S.badges).length}/${BADGES.length}</span></h2>
+  <div class="badges">${BADGES.map(b=>`<div class="bd panel ${S.badges[b[0]]?'':'lock'}"><div class="m">${b[3]}</div><b>${esc(b[1])}</b><span class="mute">${esc(b[2])}</span></div>`).join('')}</div>`;
+}
+function countUp(to){const el=$('#plnum');if(!el)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmtN(to);return}const t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/1100);el.textContent=fmtN(Math.round(to*(1-Math.pow(1-k,3))));if(k<1&&document.body.contains(el))requestAnimationFrame(step)};requestAnimationFrame(step)}
+function vSet(){
+  const th=[['neon','Neon Nacht','#0d0b1a','#ff2e88','#22e4ff'],['inkt','Inkt & Papier','#f2eee4','#121212','#e10600'],['vuur','Shonen Vuur','#150b05','#ff7a00','#ffd400']];
+  return `<h2>Instellingen</h2>
+  <div class="sect panel"><label class="f" for="pname" style="margin-top:0">Jouw naam</label><input id="pname" value="${esc(S.profile.name)}" placeholder="Bijvoorbeeld Bent" autocomplete="off"></div>
+  <div class="sect panel"><h3>Thema</h3><div class="themes">${th.map(([k,l,bg,a,b])=>`<button class="th ${S.profile.theme===k?'on':''}" data-act="theme" data-t="${k}"><div class="sw" style="background:${bg}"><i style="background:${a};left:10px"></i><i style="background:${b};left:34px;bottom:-2px"></i></div><b>${l}</b></button>`).join('')}</div></div>
+  <div class="sect panel"><h3>Back-up</h3><p class="small mute" style="margin-top:0">Je collectie staat alleen op deze iPhone. Maak af en toe een back-up en bewaar die in iCloud Drive of stuur hem naar jezelf. ${S.lastBackup?`Laatste back-up: ${esc(new Date(S.lastBackup).toLocaleDateString('nl-BE'))}.`:'Nog geen back-up gemaakt.'}</p>
+   <button class="btn pri full" data-act="export">${I.share} Back-up maken</button>
+   <label class="btn full" style="margin-top:12px;cursor:pointer">Back-up terugzetten<input type="file" accept="application/json,.json" data-act-file="import" hidden></label>
+   <button class="btn full" style="margin-top:12px" data-act="csv">Exporteer als lijst (CSV)</button></div>
+  <div class="sect panel"><h3>Over</h3><p class="small mute" style="margin:0">Mangakast ${VERSION}. Boekgegevens via Google Books en Open Library, reeksinfo via AniList. Je gegevens gaan nergens anders heen.</p>
+   <button class="btn danger full" style="margin-top:14px" data-act="wipe">Alles wissen</button></div>`;
+}
+
+/* ---------- lagen: sheets en dialogen ---------- */
+let scanner=null;
+function closeLayer(){stopScan();$('#layer').innerHTML=''}
+function sheet(title,body){$('#layer').innerHTML=`<div class="ov" data-act="ovclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Sluiten">×</button></div><div id="sb">${body}</div></div></div>`}
+function ask(title,text,okLabel,danger=false){return new Promise(res=>{const l=document.createElement('div');l.className='ov';l.style.alignItems='center';l.style.zIndex=70;
+  l.innerHTML=`<div class="panel" style="max-width:360px;margin:16px;padding:20px"><h3>${esc(title)}</h3><p class="mute">${esc(text)}</p><div class="row"><button class="btn grow" data-r="0">Annuleer</button><button class="btn ${danger?'danger':'pri'} grow" data-r="1">${esc(okLabel)}</button></div></div>`;
+  l.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b||e.target===l){l.remove();res(!!(b&&b.dataset.r==='1'))}});document.body.appendChild(l)})}
+
+function addMenu(){
+  sheet('Manga toevoegen',`
+  <button class="opt" data-act="scan">${I.scan}<span><b>Scan barcode</b><small>Richt je camera op de barcode achteraan. Snelste manier, ook voor een hele stapel.</small></span></button>
+  <label class="opt" style="cursor:pointer">${I.cam}<span><b>Foto van de barcode</b><small>Neem een foto van de achterkant en we lezen de barcode eruit.</small></span><input type="file" accept="image/*" capture="environment" data-act-file="barcodephoto" hidden></label>
+  <button class="opt" data-act="searchui">${I.search}<span><b>Zoek op titel</b><small>Kies de reeks en vink aan welke volumes je hebt.</small></span></button>
+  <button class="opt" data-act="manual">${I.pen}<span><b>Zelf invullen</b><small>Met een eigen foto van de cover.</small></span></button>
+  <label class="f" for="isbnin">Of typ het ISBN</label><div class="row"><input id="isbnin" inputmode="numeric" placeholder="978…" class="grow" style="flex:1"><button class="btn sec" data-act="isbngo">Zoek</button></div>`);
+}
+
+/* barcode scannen */
+function loadLib(){return window.Html5Qrcode?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='html5-qrcode.min.js';s.onload=res;s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})}
+async function startScan(){
+  sheet('Scan barcode',`<div id="reader"></div><p class="small mute" id="scanmsg">Hou de barcode horizontaal in het kader. Werkt het niet? Gebruik "Foto van de barcode".</p><div id="scanres"></div>`);
+  try{await loadLib();
+    const F=Html5QrcodeSupportedFormats;
+    scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A],verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(Math.min(h,w)*.45)})},onCode,()=>{});
+  }catch(e){const m=$('#scanmsg');if(m)m.innerHTML='Camera niet beschikbaar. Geef Mangakast toegang tot de camera (Instellingen › Safari › Camera) of gebruik <b>Foto van de barcode</b>.'}
+}
+let busy=false;
+async function onCode(code){
+  if(busy)return;busy=true;
+  try{scanner&&scanner.pause(true)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  await handleIsbn(code,true);
+}
+function stopScan(){if(scanner){const s=scanner;scanner=null;try{s.stop().then(()=>s.clear()).catch(()=>{})}catch(e){}}busy=false}
+function resumeScan(){busy=false;const r=$('#scanres');if(r)r.innerHTML='';try{scanner&&scanner.resume()}catch(e){}}
+
+async function decodePhoto(file){
+  sheet('Barcode lezen',`<p class="mute">Even kijken…</p>`);
+  try{await loadLib();
+    const div=document.createElement('div');div.id='tmpreader';div.style.display='none';document.body.appendChild(div);
+    const F=Html5QrcodeSupportedFormats;const h=new Html5Qrcode('tmpreader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A],verbose:false});
+    let code=null;try{code=await h.scanFile(file,false)}catch(e){}try{h.clear()}catch(e){}div.remove();
+    if(code)return handleIsbn(code,false);
+    $('#sb').innerHTML=`<p>Geen barcode gevonden op die foto. Probeer van dichterbij, recht en zonder schittering, of typ het ISBN.</p><button class="btn pri full" data-act="add">Opnieuw</button>`;
+  }catch(e){$('#sb').innerHTML=`<p>Barcode lezen lukt niet zonder internet bij de eerste keer. Probeer later opnieuw.</p>`}
+}
+const cleanIsbn=c=>String(c||'').replace(/[^0-9Xx]/g,'').toUpperCase();
+async function handleIsbn(raw,fromScan){
+  const isbn=cleanIsbn(raw);
+  const target=fromScan?$('#scanres'):$('#sb');
+  if(!target)return;
+  const dup=S.vols.find(v=>v.isbn===isbn);
+  if(dup){const s=S.series.find(x=>x.id===dup.sid);
+    target.innerHTML=`<div class="panel found flash" style="grid-template-columns:1fr"><div><h3>Heb je al!</h3><p class="small" style="margin:0">${esc(s?s.title:'')}${dup.n?' · vol. '+dup.n:''} staat al in je kast${dup.status==='wish'?' (op je wishlist)':''}.</p></div>
+    <div class="row">${dup.status==='wish'?`<button class="btn pri grow" data-act="wish2own" data-id="${dup.id}">Nu in bezit</button>`:''}${fromScan?'<button class="btn grow" data-act="resume">Volgende scannen</button>':'<button class="btn grow" data-act="close">Sluiten</button>'}</div></div>`;return}
+  target.innerHTML=`<p class="mute">ISBN ${esc(isbn)} opzoeken…</p>`;
+  const d=await lookupIsbn(isbn);
+  const p=d?parseTitle(d.title,d.sub,d.n):{series:'',n:null};
+  const ex=findSeries(p.series);
+  pending={isbn,series:ex?ex.title:p.series,n:p.n,cover:d&&d.cover||'',author:d&&d.author||'',publisher:d&&d.publisher||'',status:'own',read:false,fromScan,raw:d?d.title:''};
+  if(!pending.cover&&isbn.length===13)pending.cover=`https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`;
+  target.innerHTML=confirmHTML(!d);
+}
+let pending=null;
+function confirmHTML(notFound){
+  const p=pending;const names=S.series.map(s=>`<option value="${esc(s.title)}">`).join('');
+  return `<div class="panel found flash"><div class="cov">${coverHTML(p.cover,p.series||'?',false)}</div><div>
+   ${notFound?'<p class="small" style="margin:0 0 6px;color:var(--acc)">Niet gevonden in de boekendatabanken. Vul zelf even aan.</p>':`<p class="small mute" style="margin:0 0 4px">${esc(p.raw)}</p>`}
+   <label class="f" style="margin-top:0" for="c-series">Reeks</label><input id="c-series" list="serlist" value="${esc(p.series)}" placeholder="Naam van de reeks"><datalist id="serlist">${names}</datalist>
+  </div></div>
+  <div class="row" style="margin-top:12px;align-items:end"><div style="flex:0 0 96px"><label class="f" for="c-n">Volume</label><input id="c-n" type="number" inputmode="numeric" min="0" value="${p.n||''}"></div>
+  <div class="grow" style="flex:1 1 180px"><label class="f">Status</label><div class="seg" id="c-st"><button class="${p.status==='own'?'on':''}" data-act="cst" data-s="own">In bezit</button><button class="${p.status==='wish'?'on':''}" data-act="cst" data-s="wish">Wishlist</button></div></div></div>
+  <label class="row" style="margin-top:12px;font-weight:700;gap:10px;min-height:44px"><input type="checkbox" id="c-read" style="width:24px;min-height:24px" ${p.read?'checked':''}> Al gelezen</label>
+  <div class="row" style="margin-top:12px">${p.fromScan?'<button class="btn grow" data-act="resume">Overslaan</button>':''}<button class="btn pri grow" data-act="csave">${p.fromScan?'Opslaan en verder':'Opslaan'}</button></div>`;
+}
+function findSeries(title){const k=norm(title);if(!k)return null;return S.series.find(s=>norm(s.title)===k)||S.series.find(s=>s.aliases&&s.aliases.some(a=>norm(a)===k))||null}
+function ensureSeries(title,extra={}){
+  let s=findSeries(title);
+  if(!s){s={id:uid(),title:title.trim()||'Zonder titel',author:'',publisher:'',total:0,cover:'',genres:[],score:0,chars:'',notes:'',created:Date.now(),updated:Date.now(),aliases:[]};S.series.push(s);enrich(s,true)}
+  for(const k of ['author','publisher','cover'])if(!s[k]&&extra[k])s[k]=extra[k];
+  s.updated=Date.now();return s;
+}
+function addVol(s,o){
+  const v={id:uid(),sid:s.id,n:o.n>0?+o.n:null,isbn:o.isbn||'',status:o.status||'own',read:!!o.read,price:o.price||'',note:'',cover:o.cover||'',title:o.title||'',added:Date.now()};
+  if(v.n){const ex=S.vols.find(x=>x.sid===s.id&&x.n===v.n);if(ex){Object.assign(ex,{status:v.status==='own'?'own':ex.status,isbn:ex.isbn||v.isbn,cover:ex.cover||v.cover,read:ex.read||v.read});return ex}}
+  S.vols.push(v);return v;
+}
+async function savePending(){
+  const p=pending;if(!p)return;
+  p.series=$('#c-series').value.trim();p.n=parseInt($('#c-n').value,10)||null;p.read=$('#c-read').checked;
+  if(!p.series){toast('Geef de reeks een naam');return}
+  const s=ensureSeries(p.series,p);
+  addVol(s,{n:p.n,isbn:p.isbn,status:p.status,read:p.read,cover:p.cover});
+  pending=null;await save();
+  toast(`${s.title}${p.n?' vol. '+p.n:''} toegevoegd!`);
+  if(p.fromScan&&scanner)resumeScan();else{closeLayer();go('reeks',s.id)}
+}
+
+/* ---------- opzoeken ---------- */
+async function fetchJSON(url,opt={}){const c=new AbortController();const t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function lookupIsbn(isbn){
+  let d=null;
+  try{const j=await fetchJSON('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn);const vi=j.items&&j.items[0]&&j.items[0].volumeInfo;
+    if(vi)d={title:vi.title,sub:vi.subtitle,author:(vi.authors||[]).join(', '),publisher:vi.publisher||'',cover:((vi.imageLinks&&(vi.imageLinks.thumbnail||vi.imageLinks.smallThumbnail))||'').replace(/^http:/,'https:').replace('&edge=curl',''),n:vi.seriesInfo&&vi.seriesInfo.bookDisplayNumber}}catch(e){}
+  if(!d){try{const j=await fetchJSON(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);const b=j['ISBN:'+isbn];
+    if(b)d={title:b.title,sub:b.subtitle,author:(b.authors||[]).map(a=>a.name).join(', '),publisher:(b.publishers||[]).map(p=>p.name).join(', '),cover:b.cover?(b.cover.medium||b.cover.large||''):''}}catch(e){}}
+  return d;
+}
+function parseTitle(t,sub,num){
+  t=String(t||'').trim();
+  const strip=x=>x.replace(/[\s,:.\-–(]+$/,'').trim();
+  let m=t.match(/^(.*?)[\s,:.\-–(]*\b(?:vol(?:ume)?|deel|dl|tome|tomo|band|book|nr|no)\.?\s*(\d{1,3})\b/i);
+  if(m&&strip(m[1]))return{series:strip(m[1]),n:+m[2]};
+  m=t.match(/^(.*?)[\s,:\-–#]+(\d{1,3})\)?$/);
+  if(m&&strip(m[1]))return{series:strip(m[1]),n:+m[2]};
+  if(sub){const k=String(sub).match(/(?:vol(?:ume)?|deel|tome|band)\.?\s*(\d{1,3})/i)||String(sub).match(/^(\d{1,3})$/);if(k)return{series:t,n:+k[1]}}
+  if(num&&/^\d{1,3}$/.test(String(num)))return{series:t,n:+num};
+  return{series:t,n:null};
+}
+const AQ=`query($q:String,$p:Int){Page(perPage:$p){media(search:$q,type:MANGA,isAdult:false,sort:SEARCH_MATCH){id title{romaji english} synonyms volumes status genres coverImage{large} staff(perPage:1,sort:RELEVANCE){nodes{name{full}}}}}}`;
+async function anilist(q,p=8){const j=await fetchJSON('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:AQ,variables:{q,p}})});return(j.data&&j.data.Page.media)||[]}
+async function enrich(s,quiet){
+  try{const r=await anilist(s.title,1);const m=r[0];if(!m){if(!quiet)toast('Geen extra info gevonden');return}
+    s.anilistId=m.id;if(m.genres&&m.genres.length)s.genres=m.genres.map(g=>GNL[g]||g);
+    if(m.status==='FINISHED'&&m.volumes&&!s.total)s.total=m.volumes;
+    if(!s.cover&&m.coverImage)s.cover=m.coverImage.large;
+    if(!s.author&&m.staff&&m.staff.nodes[0])s.author=m.staff.nodes[0].name.full;
+    s.aliases=[...new Set([...(s.aliases||[]),m.title.english,m.title.romaji,...(m.synonyms||[])].filter(Boolean))].slice(0,8);
+    await save();if(!quiet)toast('Info bijgewerkt');
+  }catch(e){if(!quiet)toast('Geen verbinding met de reeksdatabank')}
+}
+function searchUI(){
+  sheet('Zoek op titel',`<div class="row"><input id="sq" type="search" placeholder="Titel van de reeks" class="grow" style="flex:1" autocomplete="off"><button class="btn sec" data-act="sgo">Zoek</button></div><div id="sres"><p class="small mute">Werkt met Engelse en Japanse titels.</p></div>`);
+  setTimeout(()=>{const i=$('#sq');i&&i.focus()},250);
+}
+let lastRes=[];
+async function doSearch(){
+  const q=$('#sq').value.trim();if(!q)return;const out=$('#sres');out.innerHTML='<p class="mute">Zoeken…</p>';
+  try{lastRes=await anilist(q,10)}catch(e){out.innerHTML='<p>Zoeken lukt nu niet. Check je internet, of kies "Zelf invullen".</p>';return}
+  if(!lastRes.length){out.innerHTML=`<p>Niets gevonden.</p><button class="btn full" data-act="manualq">"${esc(q)}" zelf toevoegen</button>`;return}
+  out.innerHTML=lastRes.map((m,k)=>`<button class="res" data-act="pick" data-k="${k}"><div class="cov">${coverHTML(m.coverImage&&m.coverImage.large,'')}</div><div><b>${esc(m.title.english||m.title.romaji)}</b><div class="small mute">${m.volumes?m.volumes+' volumes':'loopt nog'}${m.title.english&&m.title.romaji?' · '+esc(m.title.romaji):''}</div></div></button>`).join('')+`<button class="btn ghost full" style="margin-top:10px" data-act="manualq">Staat er niet tussen? Zelf toevoegen</button>`;
+}
+function pickResult(k){
+  const m=lastRes[k];if(!m)return;const title=m.title.english||m.title.romaji;
+  let s=findSeries(title)||findSeries(m.title.romaji);
+  if(!s){s={id:uid(),title,author:m.staff&&m.staff.nodes[0]?m.staff.nodes[0].name.full:'',publisher:'',total:m.status==='FINISHED'&&m.volumes||0,cover:m.coverImage?m.coverImage.large:'',genres:(m.genres||[]).map(g=>GNL[g]||g),score:0,chars:'',notes:'',anilistId:m.id,created:Date.now(),updated:Date.now(),aliases:[m.title.romaji,...(m.synonyms||[])].filter(Boolean).slice(0,8)};S.series.push(s)}
+  rangeSheet(s,m.volumes||null);
+}
+function rangeSheet(s,max){
+  const i=info(s);
+  sheet('Welke volumes?',`<p style="margin-top:0"><b>${esc(s.title)}</b>${s.total?` · ${s.total} volumes`:''}</p>
+  <div class="row"><div class="grow"><label class="f" for="r-from">Van volume</label><input id="r-from" type="number" inputmode="numeric" min="1" value="${i.maxOwn?i.maxOwn+1:1}"></div><div class="grow"><label class="f" for="r-to">Tot en met</label><input id="r-to" type="number" inputmode="numeric" min="1" value="${max||s.total||''}" placeholder="bv. 12"></div></div>
+  <label class="f">Status</label><div class="seg" id="r-st"><button class="on" data-act="rst" data-s="own">In bezit</button><button data-act="rst" data-s="wish">Wishlist</button></div>
+  <label class="row" style="margin-top:12px;font-weight:700;gap:10px;min-height:44px"><input type="checkbox" id="r-read" style="width:24px;min-height:24px"> Allemaal gelezen</label>
+  <button class="btn pri full" style="margin-top:14px" data-act="rsave" data-id="${s.id}">Toevoegen</button>`);
+}
+async function rangeSave(sid){
+  const s=S.series.find(x=>x.id===sid);const a=parseInt($('#r-from').value,10),b=parseInt($('#r-to').value,10);
+  if(!(a>0&&b>=a&&b-a<300)){toast('Kies een geldige reeks nummers');return}
+  const st=$('#r-st .on').dataset.s;const rd=$('#r-read').checked;
+  for(let n=a;n<=b;n++)addVol(s,{n,status:st,read:rd});
+  s.updated=Date.now();await save();closeLayer();toast(`${b-a+1} volumes toegevoegd`);go('reeks',s.id);
+}
+function manualUI(q=''){
+  sheet('Zelf invullen',`<label class="f" for="m-series" style="margin-top:0">Reeks</label><input id="m-series" list="serlist2" value="${esc(q)}" placeholder="Naam van de reeks"><datalist id="serlist2">${S.series.map(s=>`<option value="${esc(s.title)}">`).join('')}</datalist>
+  <div class="row"><div style="flex:0 0 110px"><label class="f" for="m-n">Volume</label><input id="m-n" type="number" inputmode="numeric" min="0"></div><div class="grow" style="flex:1 1 160px"><label class="f">Status</label><div class="seg" id="m-st"><button class="on" data-act="rst2" data-s="own">In bezit</button><button data-act="rst2" data-s="wish">Wishlist</button></div></div></div>
+  <label class="f">Cover-foto</label><div class="row"><div class="cov" id="m-prev" style="width:70px;box-shadow:none"><div class="ph" style="font-size:12px">geen</div></div><label class="btn grow" style="cursor:pointer">${I.cam.replace('viewBox','width="22" height="22" viewBox')} Foto nemen<input type="file" accept="image/*" capture="environment" data-act-file="mphoto" hidden></label></div>
+  <button class="btn pri full" style="margin-top:16px" data-act="msave">Opslaan</button>`);
+}
+let mPhoto='';
+async function manualSave(){
+  const t=$('#m-series').value.trim();if(!t){toast('Geef de reeks een naam');return}
+  const s=ensureSeries(t);const n=parseInt($('#m-n').value,10)||null;
+  addVol(s,{n,status:$('#m-st .on').dataset.s,cover:mPhoto});if(mPhoto&&!s.cover)s.cover=mPhoto;
+  mPhoto='';await save();closeLayer();toast('Toegevoegd!');go('reeks',s.id);
+}
+function readImg(file,max=520){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+
+/* volume-blad */
+function volSheet(s,n,vid){
+  let v=vid?S.vols.find(x=>x.id===vid):S.vols.find(x=>x.sid===s.id&&x.n===n);
+  const st=v?v.status:'none';
+  sheet(`${s.title}${(v?v.n:n)?' · vol. '+(v?v.n:n):''}`,`
+  <label class="f" style="margin-top:0">Status</label>
+  <div class="seg"><button class="${st==='own'?'on':''}" data-act="vst" data-s="own">In bezit</button><button class="${st==='wish'?'on':''}" data-act="vst" data-s="wish">Wishlist</button><button class="${st==='none'?'on':''}" data-act="vst" data-s="none">Niet</button></div>
+  ${v?`<label class="row" style="margin-top:14px;font-weight:700;gap:10px;min-height:44px"><input type="checkbox" data-vf="read" style="width:24px;min-height:24px" ${v.read?'checked':''}> Gelezen</label>
+  <div class="row" style="align-items:start;margin-top:6px"><div class="cov" style="width:84px;box-shadow:3px 3px 0 var(--sh)">${coverHTML(v.cover,'geen foto',false)}</div>
+  <div class="grow"><label class="btn full" style="cursor:pointer">${I.cam.replace('viewBox','width="22" height="22" viewBox')} Foto van de cover<input type="file" accept="image/*" capture="environment" data-act-file="vphoto" hidden></label>
+  <label class="f" for="v-price">Prijs (€)</label><input id="v-price" data-vf="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(v.price)}"></div></div>
+  <label class="f" for="v-note">Commentaar</label><textarea id="v-note" data-vf="note" placeholder="Wat vond je van dit volume?">${esc(v.note)}</textarea>
+  ${v.isbn?`<p class="small mute">ISBN ${esc(v.isbn)}</p>`:''}`:'<p class="mute small" style="margin-top:14px">Kies "In bezit" of "Wishlist" om dit volume toe te voegen.</p>'}
+  <button class="btn pri full" style="margin-top:14px" data-act="close">Klaar</button>`);
+  cur={sid:s.id,n:v?v.n:n,vid:v?v.id:null};
+}
+let cur=null;
+const curVol=()=>cur&&(cur.vid?S.vols.find(x=>x.id===cur.vid):null);
+
+/* ---------- export / import ---------- */
+async function shareOrDownload(name,type,data){
+  const file=new File([data],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return true;
+}
+async function exportJSON(){
+  const ok=await shareOrDownload(`mangakast-backup-${today()}.json`,'application/json',JSON.stringify({app:'mangakast',v:1,exported:new Date().toISOString(),state:S}));
+  if(ok){S.lastBackup=new Date().toISOString();await save();toast('Back-up gemaakt')}
+}
+async function exportCSV(){
+  const q=x=>`"${String(x??'').replace(/"/g,'""')}"`;
+  const rows=[['Reeks','Volume','Status','Gelezen','ISBN','Prijs','Commentaar','Score reeks']];
+  S.vols.forEach(v=>{const s=S.series.find(x=>x.id===v.sid)||{};rows.push([s.title,v.n||'',v.status==='own'?'In bezit':'Wishlist',v.read?'ja':'nee',v.isbn,v.price,v.note,s.score||''])});
+  await shareOrDownload(`mangakast-${today()}.csv`,'text/csv','﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'));
+}
+async function importJSON(file){
+  try{const j=JSON.parse(await file.text());const st=j.state||j;
+    if(!Array.isArray(st.series)||!Array.isArray(st.vols))throw 0;
+    if(!await ask('Back-up terugzetten?',`Deze back-up bevat ${st.series.length} reeksen en ${st.vols.length} volumes. Je huidige collectie wordt vervangen.`,'Terugzetten',true))return;
+    S=Object.assign(blank(),st);await save();toast('Back-up teruggezet');go('collectie');
+  }catch(e){toast('Dit is geen geldige Mangakast-back-up')}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const act=a.dataset.act;const s=view.sid&&S.series.find(x=>x.id===view.sid);
+  switch(act){
+   case 'go':closeLayer();go(a.dataset.v);break;
+   case 'back':history.length>1?history.back():go('collectie');break;
+   case 'open':closeLayer();go('reeks',a.dataset.id);break;
+   case 'add':addMenu();break;
+   case 'scan':startScan();break;
+   case 'resume':resumeScan();break;
+   case 'close':closeLayer();break;
+   case 'ovclose':if(e.target===a)closeLayer();break;
+   case 'filt':filt.f=a.dataset.f;render();break;
+   case 'hideinstall':S.hideInstall=true;save();break;
+   case 'isbngo':{const v=cleanIsbn($('#isbnin').value);if(v.length<10){toast('Een ISBN heeft 10 of 13 cijfers');break}handleIsbn(v,false);break}
+   case 'cst':pending.status=a.dataset.s;a.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));break;
+   case 'rst':case 'rst2':a.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));break;
+   case 'csave':savePending();break;
+   case 'wish2own':{const v=S.vols.find(x=>x.id===a.dataset.id);if(v){v.status='own';await save();toast('Verhuisd naar je collectie!')}scanner?resumeScan():closeLayer();break}
+   case 'searchui':searchUI();break;
+   case 'sgo':doSearch();break;
+   case 'pick':pickResult(+a.dataset.k);break;
+   case 'manual':manualUI();break;
+   case 'manualq':manualUI(($('#sq')||{}).value||'');break;
+   case 'msave':manualSave();break;
+   case 'rsave':rangeSave(a.dataset.id);break;
+   case 'range':if(s)rangeSheet(s,s.total);break;
+   case 'allread':if(s&&await ask('Alles gelezen?','Markeer alle volumes in bezit als gelezen.','Ja')){volsOf(s.id).forEach(v=>{if(v.status==='own')v.read=true});save()}break;
+   case 'score':if(s){s.score=s.score===+a.dataset.n?0:+a.dataset.n;s.updated=Date.now();save()}break;
+   case 'enrich':if(s){toast('Info ophalen…');enrich(s,false)}break;
+   case 'delseries':if(s&&await ask('Reeks verwijderen?',`${s.title} en alle volumes ervan verdwijnen.`,'Verwijderen',true)){S.vols=S.vols.filter(v=>v.sid!==s.id);S.series=S.series.filter(x=>x!==s);await save();go('collectie')}break;
+   case 'vol':if(s)volSheet(s,+a.dataset.n);break;
+   case 'volid':if(s)volSheet(s,null,a.dataset.id);break;
+   case 'vst':{if(!s||!cur)break;const st=a.dataset.s;let v=curVol()||S.vols.find(x=>x.sid===s.id&&x.n===cur.n);
+     if(st==='none'){if(v)S.vols=S.vols.filter(x=>x!==v)}else if(v)v.status=st;else v=addVol(s,{n:cur.n,status:st});
+     s.updated=Date.now();await save();volSheet(s,cur.n,st==='none'?null:v.id);break}
+   case 'sharewish':{const txt=wishText();if(navigator.share){try{await navigator.share({title:'Manga-wishlist',text:txt});break}catch(err){if(err.name==='AbortError')break}}
+     try{await navigator.clipboard.writeText(txt);toast('Wishlist gekopieerd')}catch(err){sheet('Wishlist',`<pre class="sharetxt">${esc(txt)}</pre>`)}break}
+   case 'theme':S.profile.theme=a.dataset.t;save();break;
+   case 'export':exportJSON();break;
+   case 'csv':exportCSV();break;
+   case 'wipe':if(await ask('Alles wissen?','Je hele collectie wordt verwijderd van deze iPhone. Maak eerst een back-up.','Alles wissen',true)){S=blank();await save();go('collectie')}break;
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='sq')doSearch();if(e.target.id==='isbnin')$('[data-act=isbngo]').click()}if(e.key==='Escape')closeLayer()});
+let tmr;
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='q'){filt.q=el.value;clearTimeout(tmr);tmr=setTimeout(()=>{const pos=el.selectionStart;render();const n=$('#q');n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}},250);return}
+  if(el.id==='pname'){S.profile.name=el.value;DB.set(S);$('#who').textContent=el.value?`${el.value}'s collectie`:'Mijn collectie';return}
+  const s=view.sid&&S.series.find(x=>x.id===view.sid);
+  if(el.dataset.sf&&s){const k=el.dataset.sf;if(k==='total')s.total=parseInt(el.value,10)||0;else if(k==='genres')s.genres=el.value.split(',').map(x=>x.trim()).filter(Boolean);else s[k]=el.value;s.updated=Date.now();DB.set(S);return}
+  if(el.dataset.vf){const v=curVol();if(!v)return;const k=el.dataset.vf;v[k]=k==='read'?el.checked:el.value;DB.set(S);return}
+});
+document.addEventListener('change',async e=>{
+  const el=e.target;
+  if(el.id==='sort'){filt.sort=el.value;render();return}
+  if(el.dataset.sf==='total'||el.dataset.sf==='title'){save();return}
+  if(el.dataset.vf==='read'){await save();return}
+  if(el.dataset.vf){checkBadges();return}
+  const fa=el.dataset.actFile;if(!fa||!el.files||!el.files[0])return;const f=el.files[0];
+  if(fa==='barcodephoto')return decodePhoto(f);
+  if(fa==='import')return importJSON(f);
+  try{const img=await readImg(f);
+    if(fa==='mphoto'){mPhoto=img;$('#m-prev').innerHTML=`<img src="${img}" alt="" style="width:100%;height:100%;object-fit:cover">`}
+    if(fa==='scover'){const s=S.series.find(x=>x.id===view.sid);if(s){s.cover=img;await save()}}
+    if(fa==='vphoto'){const v=curVol();const s=S.series.find(x=>x.id===view.sid);if(v){v.cover=img;if(s&&!s.cover)s.cover=img;await save();volSheet(s,v.n,v.id)}}
+  }catch(err){toast('Foto laden lukte niet')}
+});
+
+/* ---------- start ---------- */
+(async()=>{
+  await DB.open();
+  const st=await DB.get();if(st&&st.series)S=Object.assign(blank(),st);
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  view=routeFromHash();if(view.v==='reeks'&&!S.series.some(x=>x.id===view.sid))view={v:'collectie',sid:null};
+  history.replaceState(view,'',location.hash||'#collectie');
+  render();
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>

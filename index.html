@@ -126,8 +126,12 @@ label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .opt svg{width:44px;height:44px;color:var(--acc)}
 .opt b{font:400 17px/1.2 var(--fd);display:block}
 .opt small{color:var(--mute);font-size:14px}
-#reader{width:100%;border:3px solid var(--line);background:#000;min-height:240px;overflow:hidden;border-radius:3px}
-#reader video{width:100%!important;display:block}
+.cam{position:relative;aspect-ratio:4/3;border:3px solid var(--line);background:#000;overflow:hidden;border-radius:3px}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.aim{position:absolute;left:8%;right:8%;top:28%;bottom:28%;border:3px solid var(--acc2);border-radius:6px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.aim i{position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--acc);box-shadow:0 0 8px var(--acc);animation:laser 1.6s ease-in-out infinite alternate}
+.aim.hit{border-color:var(--good);box-shadow:0 0 0 999px rgba(0,0,0,.55)}.aim.hit i{display:none}
+@keyframes laser{from{transform:translateY(-30px)}to{transform:translateY(30px)}}
 .found{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;margin-top:14px;padding:12px}
 .found .cov{box-shadow:3px 3px 0 var(--sh)}
 .res{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;padding:8px;margin-top:10px;background:var(--panel);border:2px solid var(--line);border-radius:3px}
@@ -199,7 +203,7 @@ pre.sharetxt{white-space:pre-wrap;background:var(--panel);border:2px solid var(-
 <div id="layer"></div>
 <script>
 {
-const VERSION='1.0';
+const VERSION='1.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -441,7 +445,6 @@ function vSet(){
 }
 
 /* ---------- lagen: sheets en dialogen ---------- */
-let scanner=null;
 function closeLayer(){stopScan();$('#layer').innerHTML=''}
 function sheet(title,body){$('#layer').innerHTML=`<div class="ov" data-act="ovclose"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Sluiten">×</button></div><div id="sb">${body}</div></div></div>`}
 function ask(title,text,okLabel,danger=false){return new Promise(res=>{const l=document.createElement('div');l.className='ov';l.style.alignItems='center';l.style.zIndex=70;
@@ -457,35 +460,70 @@ function addMenu(){
   <label class="f" for="isbnin">Of typ het ISBN</label><div class="row"><input id="isbnin" inputmode="numeric" placeholder="978…" class="grow" style="flex:1"><button class="btn sec" data-act="isbngo">Zoek</button></div>`);
 }
 
-/* barcode scannen */
-function loadLib(){return window.Html5Qrcode?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='html5-qrcode.min.js';s.onload=res;s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)})}
-async function startScan(){
-  sheet('Scan barcode',`<div id="reader"></div><p class="small mute" id="scanmsg">Hou de barcode horizontaal in het kader. Werkt het niet? Gebruik "Foto van de barcode".</p><div id="scanres"></div>`);
-  try{await loadLib();
-    const F=Html5QrcodeSupportedFormats;
-    scanner=new Html5Qrcode('reader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A],verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(Math.min(h,w)*.45)})},onCode,()=>{});
-  }catch(e){const m=$('#scanmsg');if(m)m.innerHTML='Camera niet beschikbaar. Geef Mangakast toegang tot de camera (Instellingen › Safari › Camera) of gebruik <b>Foto van de barcode</b>.'}
+/* barcode scannen (zxing-wasm, lokaal meegeleverd) */
+let zxP=null;
+function loadZX(){
+  if(zxP)return zxP;
+  zxP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='zxing-reader.js';
+    s.onload=()=>{try{ZXingWASM.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith(".wasm")?new URL("zxing_reader.wasm",location.href).href:pre+p},fireImmediately:true});res()}catch(e){rej(e)}};
+    s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)}).catch(e=>{zxP=null;throw e});
+  return zxP;
 }
+const ZOPT={formats:['EAN13','EAN8','UPCA'],tryHarder:true,tryRotate:true,maxNumberOfSymbols:1};
+async function zxRead(src){const r=await ZXingWASM.readBarcodes(src,ZOPT);const ok=r.find(x=>x.isValid&&x.text);return ok?ok.text:null}
+const cam={stream:null,t:0,on:false,cv:null};
 let busy=false;
-async function onCode(code){
-  if(busy)return;busy=true;
-  try{scanner&&scanner.pause(true)}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  await handleIsbn(code,true);
+async function startScan(){
+  sheet('Scan barcode',`<div class="cam"><video id="vid" playsinline muted autoplay></video><div class="aim"><i></i></div></div>
+  <p class="small mute" id="scanmsg">Camera starten…</p>
+  <div id="scanres"></div>
+  <label class="btn full" style="margin-top:12px;cursor:pointer">${I.cam.replace('viewBox','width="22" height="22" viewBox')} Lukt het niet? Neem een foto van de barcode<input type="file" accept="image/*" capture="environment" data-act-file="barcodephoto" hidden></label>
+  <label class="f" for="isbnin">Of typ het ISBN (de cijfers onder de barcode)</label><div class="row"><input id="isbnin" inputmode="numeric" placeholder="978…" class="grow" style="flex:1"><button class="btn sec" data-act="isbngo">Zoek</button></div>`);
+  const msg=t=>{const m=$('#scanmsg');if(m)m.innerHTML=t};
+  loadZX().catch(()=>msg('De barcodelezer kon niet laden. Check je internet en probeer opnieuw.'));
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    const v=$('#vid');if(!v){st.getTracks().forEach(t=>t.stop());return}
+    cam.stream=st;v.srcObject=st;await v.play().catch(()=>{});cam.on=true;
+    msg('Hou de barcode achteraan de manga in het kader, op 15 à 20 cm. Hij leest vanzelf.');
+    loop();
+  }catch(e){msg('Geen toegang tot de camera. Sta camera toe voor deze website (aA-knop in Safari › Website-instellingen) of neem hieronder een foto.')}
 }
-function stopScan(){if(scanner){const s=scanner;scanner=null;try{s.stop().then(()=>s.clear()).catch(()=>{})}catch(e){}}busy=false}
-function resumeScan(){busy=false;const r=$('#scanres');if(r)r.innerHTML='';try{scanner&&scanner.resume()}catch(e){}}
-
+async function loop(){
+  if(!cam.on)return;
+  const v=$('#vid');if(!v){stopScan();return}
+  try{
+    if(!busy&&window.ZXingWASM&&v.videoWidth){
+      const W=v.videoWidth,H=v.videoHeight;const cw=Math.round(W*.9),ch=Math.round(H*.6);const k=Math.min(1,1280/cw);
+      const c=cam.cv||(cam.cv=document.createElement('canvas'));c.width=Math.round(cw*k);c.height=Math.round(ch*k);
+      const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,(W-cw)/2,(H-ch)/2,cw,ch,0,0,c.width,c.height);
+      const code=await zxRead(x.getImageData(0,0,c.width,c.height));
+      if(code&&cam.on){onCode(code)}
+    }
+  }catch(e){}
+  if(cam.on)cam.t=setTimeout(loop,90);
+}
+async function onCode(code){
+  if(busy)return;
+  if(code===cam.last&&Date.now()-cam.lastT<4000){cam.lastT=Date.now();return}
+  busy=true;cam.last=code;cam.lastT=Date.now();
+  try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  const a=document.querySelector('.aim');if(a)a.classList.add('hit');
+  await handleIsbn(code,true);
+  const r=$('#scanres');if(r)r.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function stopScan(){cam.on=false;clearTimeout(cam.t);if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}busy=false}
+function resumeScan(){busy=false;cam.lastT=Date.now();const r=$('#scanres');if(r)r.innerHTML='';const a=document.querySelector('.aim');if(a)a.classList.remove('hit');if(!cam.on&&!$('#vid'))closeLayer()}
 async function decodePhoto(file){
+  stopScan();
   sheet('Barcode lezen',`<p class="mute">Even kijken…</p>`);
-  try{await loadLib();
-    const div=document.createElement('div');div.id='tmpreader';div.style.display='none';document.body.appendChild(div);
-    const F=Html5QrcodeSupportedFormats;const h=new Html5Qrcode('tmpreader',{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A],verbose:false});
-    let code=null;try{code=await h.scanFile(file,false)}catch(e){}try{h.clear()}catch(e){}div.remove();
+  try{await loadZX();
+    let code=await zxRead(file).catch(()=>null);
+    if(!code){const img=await readImg(file,1600);const b=await (await fetch(img)).blob();code=await zxRead(b).catch(()=>null)}
     if(code)return handleIsbn(code,false);
-    $('#sb').innerHTML=`<p>Geen barcode gevonden op die foto. Probeer van dichterbij, recht en zonder schittering, of typ het ISBN.</p><button class="btn pri full" data-act="add">Opnieuw</button>`;
-  }catch(e){$('#sb').innerHTML=`<p>Barcode lezen lukt niet zonder internet bij de eerste keer. Probeer later opnieuw.</p>`}
+    $('#sb').innerHTML=`<p>Geen barcode gevonden op die foto. Neem hem recht van voren, scherp en zonder schittering, of typ het ISBN.</p><label class="btn pri full" style="cursor:pointer">Nieuwe foto<input type="file" accept="image/*" capture="environment" data-act-file="barcodephoto" hidden></label>
+    <label class="f" for="isbnin">ISBN typen</label><div class="row"><input id="isbnin" inputmode="numeric" placeholder="978…" class="grow" style="flex:1"><button class="btn sec" data-act="isbngo">Zoek</button></div>`;
+  }catch(e){$('#sb').innerHTML=`<p>De barcodelezer kon niet laden. Check je internet en probeer opnieuw.</p>`}
 }
 const cleanIsbn=c=>String(c||'').replace(/[^0-9Xx]/g,'').toUpperCase();
 async function handleIsbn(raw,fromScan){
@@ -536,7 +574,7 @@ async function savePending(){
   addVol(s,{n:p.n,isbn:p.isbn,status:p.status,read:p.read,cover:p.cover});
   pending=null;await save();
   toast(`${s.title}${p.n?' vol. '+p.n:''} toegevoegd!`);
-  if(p.fromScan&&scanner)resumeScan();else{closeLayer();go('reeks',s.id)}
+  if(p.fromScan&&cam.on)resumeScan();else{closeLayer();go('reeks',s.id)}
 }
 
 /* ---------- opzoeken ---------- */
@@ -681,7 +719,7 @@ document.addEventListener('click',async e=>{
    case 'cst':pending.status=a.dataset.s;a.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));break;
    case 'rst':case 'rst2':a.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));break;
    case 'csave':savePending();break;
-   case 'wish2own':{const v=S.vols.find(x=>x.id===a.dataset.id);if(v){v.status='own';await save();toast('Verhuisd naar je collectie!')}scanner?resumeScan():closeLayer();break}
+   case 'wish2own':{const v=S.vols.find(x=>x.id===a.dataset.id);if(v){v.status='own';await save();toast('Verhuisd naar je collectie!')}cam.on?resumeScan():closeLayer();break}
    case 'searchui':searchUI();break;
    case 'sgo':doSearch();break;
    case 'pick':pickResult(+a.dataset.k);break;

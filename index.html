@@ -181,6 +181,17 @@ label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 @keyframes boom{from{transform:scale(.2) rotate(-12deg);opacity:0}}
 .flash{animation:flash .5s}
 @keyframes flash{0%{box-shadow:0 0 0 0 var(--acc2)}100%{box-shadow:0 0 0 18px transparent}}
+.rr{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:2px dashed var(--panel2)}
+.rd8{flex:none;width:54px;text-align:center;border:3px solid var(--line);background:var(--acc2);color:var(--onacc);font-size:12px;font-weight:900;line-height:1.1;padding:6px 2px;text-transform:uppercase}
+.rd8 b{display:block;font:400 20px/1 var(--fd)}
+.rd8.out{background:var(--acc)}
+.an{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:2px dashed var(--panel2)}
+.an .cov{border-width:2px;box-shadow:3px 3px 0 var(--sh)}
+.seg.sm button{min-height:38px;font-size:13px}
+.st8{display:inline-block;font-weight:900;font-size:12px;padding:1px 8px;border:2px solid var(--line);border-radius:99px;margin-top:4px}
+.st8.live{background:var(--good);color:#000;border-color:#000}
+.lk{display:inline-block;font-weight:900;color:var(--acc2);border-bottom:2px solid var(--acc2);text-decoration:none;margin:2px 6px 2px 0;padding:4px 0}
+.tab{position:relative}.tab .dot{position:absolute;top:6px;right:calc(50% - 20px);width:12px;height:12px;border-radius:50%;background:var(--acc2);border:2px solid var(--panel)}
 .banner{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-top:14px;font-size:14px;font-weight:700}
 .banner .btn{min-height:40px;padding:6px 12px;font-size:14px}
 .themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -203,7 +214,7 @@ pre.sharetxt{white-space:pre-wrap;background:var(--panel);border:2px solid var(-
 <div id="layer"></div>
 <script>
 {
-const VERSION='1.1';
+const VERSION='1.2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -238,7 +249,7 @@ const DB={db:null,
  get(){if(this.db)return new Promise(res=>{try{const q=this.db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}});try{return Promise.resolve(JSON.parse(localStorage.getItem('mangakast')))}catch(e){return Promise.resolve(null)}},
  set(v){const plain=JSON.parse(JSON.stringify(v));if(this.db)return new Promise(res=>{try{const tx=this.db.transaction('kv','readwrite');tx.objectStore('kv').put(plain,'state');tx.oncomplete=res;tx.onerror=res}catch(e){res()}});try{localStorage.setItem('mangakast',JSON.stringify(plain))}catch(e){}return Promise.resolve()}
 };
-const blank=()=>({v:1,profile:{name:'',theme:'neon'},series:[],vols:[],badges:{},lastBackup:null,hideInstall:false});
+const blank=()=>({v:1,profile:{name:'',theme:'neon'},series:[],vols:[],badges:{},lastBackup:null,hideInstall:false,seen:{}});
 let S=blank();
 let view={v:'collectie',sid:null};
 let filt={q:'',f:'alles',sort:'recent'};
@@ -265,8 +276,9 @@ function totals(){
   const scored=S.series.filter(s=>s.score).length;
   const wish=S.vols.filter(v=>v.status==='wish').length;
   const nBadges=Object.keys(S.badges).length;
-  const pl=own.length*100+read*50+complete*1000+S.series.length*150+nBadges*250;
-  return{own:own.length,read,complete,value,genres,scored,wish,series:S.series.length,pl,inf};
+  const ws=S.series.flatMap(s=>Object.values(s.watch||{}));const animeSeen=ws.filter(x=>x.st==='gezien').length,animeNow=ws.filter(x=>x.st==='kijk').length;
+  const pl=own.length*100+read*50+complete*1000+S.series.length*150+nBadges*250+animeSeen*200;
+  return{animeSeen,animeNow,own:own.length,read,complete,value,genres,scored,wish,series:S.series.length,pl,inf};
 }
 const RANKS=[[0,'Rookie'],[1500,'Verzamelaar'],[5000,'Kenner'],[12000,'Veteraan'],[25000,'Elite'],[50000,'Legende'],[100000,'Mythisch']];
 const rank=pl=>RANKS.filter(r=>pl>=r[0]).pop()[1];
@@ -287,7 +299,8 @@ const BADGES=[
  ['criticus','Criticus','5 reeksen een score gegeven',I.star,t=>t.scored>=5],
  ['genres','Genre-hopper','5 verschillende genres',I.bolt,t=>Object.keys(t.genres).length>=5],
  ['dromer','Dromer','10 volumes op je wishlist',I.heart,t=>t.wish>=10],
- ['backup','Veilig bewaard','Een back-up gemaakt',I.shield,()=>!!S.lastBackup]
+ ['backup','Veilig bewaard','Een back-up gemaakt',I.shield,()=>!!S.lastBackup],
+ ['kijker','Binge-kijker','3 anime gezien',I.eye,t=>t.animeSeen>=3]
 ];
 function checkBadges(){
   const t=totals();const nieuw=[];
@@ -315,9 +328,9 @@ function render(){
   $('#who').textContent=S.profile.name?`${S.profile.name}'s collectie`:'Mijn collectie';
   $('#plchip').innerHTML=`<span>PL ${fmtN(t.pl)}</span>`;
   const tabs=[['collectie','Collectie',I.grid],['wishlist','Wishlist',I.star],['add','Toevoegen',I.plus],['stats','Power',I.bolt],['instellingen','Instellingen',I.gear]];
-  $('#tabs').innerHTML=tabs.map(([k,l,ic])=>k==='add'?`<button class="tab plus" data-act="add" aria-label="Manga toevoegen"><span class="c">${ic}</span></button>`:`<button class="tab ${view.v===k||(k==='collectie'&&view.v==='reeks')?'on':''}" data-act="go" data-v="${k}">${ic}<span>${l}</span></button>`).join('');
+  $('#tabs').innerHTML=tabs.map(([k,l,ic])=>k==='add'?`<button class="tab plus" data-act="add" aria-label="Manga toevoegen"><span class="c">${ic}</span></button>`:`<button class="tab ${view.v===k||(k==='collectie'&&view.v==='reeks')?'on':''}" data-act="go" data-v="${k}">${ic}<span>${l}</span>${k==='wishlist'&&radarNews().length?'<i class="dot"></i>':''}</button>`).join('');
   const m=$('#main');
-  if(view.v==='reeks'){const s=S.series.find(x=>x.id===view.sid);if(s){m.innerHTML=vSeries(s);return}view.v='collectie'}
+  if(view.v==='reeks'){const s=S.series.find(x=>x.id===view.sid);if(s){m.innerHTML=vSeries(s);animeMaybe(s);return}view.v='collectie'}
   m.innerHTML=({collectie:vColl,wishlist:vWish,stats:vStats,instellingen:vSet}[view.v]||vColl)(t);
   if(view.v==='stats')countUp(t.pl);
 }
@@ -332,6 +345,8 @@ function vColl(t){
   if(ios&&!standalone&&!S.hideInstall)banners.push(`<div class="banner panel"><div class="grow">Zet Mangakast op je beginscherm: tik in Safari op ${I.share.replace('<svg','<svg width="16" height="16" style="vertical-align:-3px"')} Deel en kies <b>Zet op beginscherm</b>.</div><button class="btn ghost" data-act="hideinstall">OK</button></div>`);
   const days=S.lastBackup?Math.floor((Date.now()-new Date(S.lastBackup))/864e5):null;
   if(t.own>=5&&(days===null||days>=14))banners.push(`<div class="banner panel"><div class="grow">${days===null?'Je hebt nog geen back-up.':`Laatste back-up: ${days} dagen geleden.`} Bewaar je collectie veilig.</div><button class="btn sec" data-act="export">Back-up</button></div>`);
+  const news=radarNews();
+  if(news.length)banners.unshift(`<div class="banner panel" style="border-color:var(--acc2)"><div class="grow"><div style="color:var(--acc2);font-weight:900">Release-radar</div>${news.slice(0,3).map(x=>`<div>${esc(x.s.title)} vol. ${x.n} ${x.up?'verschijnt '+fmtDate(x.date):'is uit sinds '+fmtDate(x.date)}</div>`).join('')}</div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn sec" data-act="go" data-v="wishlist">Bekijk</button><button class="btn ghost" data-act="radarseen">OK</button></div></div>`);
   if(!S.series.length)return banners.join('')+`<div class="empty panel"><div class="big">Je kast is nog leeg</div><p class="mute">Scan de barcode achteraan een manga en hij staat er meteen in, met cover en al.</p><button class="btn pri full" data-act="scan">${I.scan} Scan je eerste manga</button><p style="margin:12px 0 0"><button class="btn ghost" data-act="add">Of kies een andere manier</button></p></div>`;
   let list=t.inf;
   const q=norm(filt.q);if(q)list=list.filter(([s])=>norm(s.title+' '+(s.author||'')).includes(q));
@@ -342,7 +357,7 @@ function vColl(t){
   const sorts={recent:(a,b)=>(b[0].updated||0)-(a[0].updated||0),az:(a,b)=>a[0].title.localeCompare(b[0].title,'nl'),meeste:(a,b)=>b[1].own.length-a[1].own.length,score:(a,b)=>(b[0].score||0)-(a[0].score||0)};
   list=[...list].sort(sorts[filt.sort]);
   const chip=(k,l)=>`<button class="chip ${filt.f===k?'on':''}" data-act="filt" data-f="${k}">${l}</button>`;
-  return banners.join('')+`<h2>${fmtN(t.own)} volumes · ${t.series} reeksen</h2>
+  return banners.join('')+`<h2>${fmtN(t.own)} ${t.own===1?'volume':'volumes'} · ${t.series} ${t.series===1?'reeks':'reeksen'}</h2>
   <div class="row"><input id="q" type="search" placeholder="Zoek in je collectie" value="${esc(filt.q)}" class="grow" style="flex:1 1 180px">
   <select id="sort" style="flex:0 0 130px" aria-label="Sorteren">${[['recent','Recent'],['az','A-Z'],['meeste','Meeste'],['score','Score']].map(([k,l])=>`<option value="${k}" ${filt.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:10px">${chip('alles','Alles')}${chip('bezig','Bezig')}${chip('gaten','Met gaten')}${chip('compleet','Compleet')}${chip('ongelezen','Nog lezen')}</div>
@@ -375,6 +390,8 @@ function vSeries(s){
    ${loose.length?`<p class="small mute">Zonder nummer: ${loose.map(v=>`<button class="chip" data-act="volid" data-id="${v.id}">${esc(v.title||'volume')}</button>`).join(' ')}</p>`:''}
    <div class="row" style="margin-top:14px"><button class="btn sec grow" data-act="range">Meerdere volumes</button><button class="btn grow" data-act="allread">Alles gelezen</button></div>
   </div>
+  <div class="sect panel" id="radarsec">${radarSecHTML(s)}</div>
+  <div class="sect panel" id="animesec">${animeSecHTML(s)}</div>
   <div class="sect panel">
    <h3>Mijn score</h3>
    <div class="score">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="${s.score===n?'on':''}" data-act="score" data-n="${n}">${n}</button>`).join('')}</div>
@@ -396,9 +413,15 @@ function wishData(){
   return S.series.map(s=>{const i=info(s);return{s,wish:i.wish.filter(v=>v.n>0).map(v=>v.n).sort((a,b)=>a-b),gaps:i.gaps.filter(n=>!i.wish.some(v=>v.n===n)),loose:i.wish.filter(v=>!(v.n>0))}}).filter(x=>x.wish.length||x.gaps.length||x.loose.length);
 }
 function vWish(){
-  const d=wishData();
-  if(!d.length)return `<h2>Wishlist</h2><div class="empty panel"><div class="big">Nog geen wensen</div><p class="mute">Open een reeks en tik op een volume dat je nog niet hebt om het op je wishlist te zetten. Ontbrekende volumes verschijnen hier ook vanzelf.</p></div>`;
-  return `<h2>Wishlist</h2><p class="mute" style="margin-top:-4px">Handig voor verjaardagen en Sinterklaas. Deel de lijst via WhatsApp, Berichten of mail.</p>
+  const d=wishData();const R=radarItems();const up=R.filter(x=>x.up),out=R.filter(x=>!x.up);
+  const radar=`<div class="sect panel" style="margin-top:0"><h3>Release-radar</h3>
+   ${up.length?`<p class="small" style="margin:0 0 2px;font-weight:900">Binnenkort</p>${up.slice(0,15).map(x=>radarRow(x,true)).join('')}`:''}
+   ${out.length?`<p class="small" style="margin:12px 0 2px;font-weight:900;color:var(--acc)">Al te koop, nog niet in je kast</p>${out.slice(0,15).map(x=>radarRow(x,true)).join('')}`:''}
+   ${!R.length?`<p class="small mute" style="margin:0">${S.series.length?'Nog geen nieuwe volumes gevonden voor je reeksen.':'Voeg eerst reeksen toe.'}</p>`:''}
+   <p class="small mute">Datums komen uit Google Books en kloppen niet altijd. De radar checkt elke reeks om de paar dagen vanzelf.</p>
+   <button class="btn full" data-act="radarnow">${radarRunning?'Bezig met checken…':'Alle reeksen nu checken'}</button></div>`;
+  if(!d.length)return `<h2>Wishlist</h2>${radar}<div class="empty panel"><div class="big">Nog geen wensen</div><p class="mute">Open een reeks en tik op een volume dat je nog niet hebt om het op je wishlist te zetten. Ontbrekende volumes verschijnen hier ook vanzelf.</p></div>`;
+  return `<h2>Wishlist</h2>${radar}<p class="mute" style="margin-top:16px">Handig voor verjaardagen en Sinterklaas. Deel de lijst via WhatsApp, Berichten of mail.</p>
   <button class="btn pri full" data-act="sharewish">${I.share} Deel mijn wishlist</button>
   ${d.map(x=>`<div class="sect panel" style="display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:start;cursor:pointer" data-act="open" data-id="${x.s.id}">
    <div class="cov" style="box-shadow:3px 3px 0 var(--sh);border-width:2px">${coverHTML(x.s.cover,'')}</div>
@@ -424,6 +447,9 @@ function vStats(t){
    <div class="tile panel"><b>${t.complete}</b><span>compleet</span></div>
    <div class="tile panel"><b>${t.wish}</b><span>op wishlist</span></div>
    <div class="tile panel"><b style="font-size:20px">${t.value?eur(t.value):'–'}</b><span>waarde${t.value?'':' (vul prijzen in)'}</span></div>
+   <div class="tile panel"><b>${t.animeSeen}</b><span>anime gezien</span></div>
+   <div class="tile panel"><b>${t.animeNow}</b><span>anime bezig</span></div>
+   <div class="tile panel"><b>${radarItems().filter(x=>x.up).length}</b><span>binnenkort uit</span></div>
   </div>
   ${g.length?`<div class="sect panel"><h3>Top genres</h3>${g.map(([k,n])=>`<div class="hb"><span>${esc(k)}</span><div class="b"><i style="width:${Math.round(n/gmax*100)}%"></i></div><em>${n}</em></div>`).join('')}</div>`:''}
   ${top.length?`<div class="sect panel"><h3>Grootste reeksen</h3>${top.map(([s,n])=>`<div class="hb"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title)}</span><div class="b"><i style="width:${Math.round(n/tmax*100)}%;background:var(--acc)"></i></div><em>${n}</em></div>`).join('')}</div>`:''}
@@ -440,7 +466,7 @@ function vSet(){
    <button class="btn pri full" data-act="export">${I.share} Back-up maken</button>
    <label class="btn full" style="margin-top:12px;cursor:pointer">Back-up terugzetten<input type="file" accept="application/json,.json" data-act-file="import" hidden></label>
    <button class="btn full" style="margin-top:12px" data-act="csv">Exporteer als lijst (CSV)</button></div>
-  <div class="sect panel"><h3>Over</h3><p class="small mute" style="margin:0">Mangakast ${VERSION}. Boekgegevens via Google Books en Open Library, reeksinfo via AniList. Je gegevens gaan nergens anders heen.</p>
+  <div class="sect panel"><h3>Over</h3><p class="small mute" style="margin:0">Mangakast ${VERSION}. Boekgegevens en releasedatums via Google Books en Open Library, reeks- en anime-info via AniList. Je gegevens gaan nergens anders heen.</p>
    <button class="btn danger full" style="margin-top:14px" data-act="wipe">Alles wissen</button></div>`;
 }
 
@@ -610,6 +636,115 @@ async function enrich(s,quiet){
     await save();if(!quiet)toast('Info bijgewerkt');
   }catch(e){if(!quiet)toast('Geen verbinding met de reeksdatabank')}
 }
+/* ---------- release-radar ---------- */
+const DAY=864e5;
+const MON=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+function parseDate(d){const m=String(d||'').match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/);if(!m)return null;const y=+m[1],mo=m[2]?+m[2]:null,da=m[3]?+m[3]:null;return{y,m:mo,d:da,t:new Date(y,(mo||12)-1,da||(mo?28:31)).getTime()}}
+function fmtDate(p){if(!p)return 'datum onbekend';if(p.d)return `${p.d} ${MON[p.m-1]} ${p.y}`;if(p.m)return `${MON[p.m-1]} ${p.y}`;return `${p.y}`}
+const midnight=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+function needsRadar(s){const i=info(s);if(!i.own.length&&!i.wish.length)return false;return!(s.total&&i.complete)}
+async function radarCheck(s){
+  const i=info(s);const from=i.maxOwn+1;
+  const keys=[s.title,...(s.aliases||[])].map(norm).filter(Boolean);
+  const qs=[s.title];const en=(s.aliases||[]).find(a=>/^[\x20-\x7e]+$/.test(a)&&norm(a)!==norm(s.title));if(en)qs.push(en);
+  const found={};let ok=false;
+  for(const q of qs){
+    let j;try{j=await fetchJSON(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent('intitle:"'+q+'"')}&orderBy=newest&maxResults=40&printType=books`);ok=true}catch(e){continue}
+    for(const it of(j.items||[])){
+      const vi=it.volumeInfo||{};if(vi.language&&!['en','nl'].includes(vi.language))continue;
+      if(/box ?set|omnibus|collector|artbook|art book|guide|novel|coloring|3-in-1|2-in-1/i.test((vi.title||'')+' '+(vi.subtitle||'')))continue;
+      const p=parseTitle(vi.title,vi.subtitle,vi.seriesInfo&&vi.seriesInfo.bookDisplayNumber);
+      if(!p.n||p.n<from||p.n>from+4||!keys.includes(norm(p.series)))continue;
+      const dt=parseDate(vi.publishedDate);if(!dt)continue;
+      const isbn=((vi.industryIdentifiers||[]).find(x=>x.type==='ISBN_13')||{}).identifier||'';
+      const prev=found[p.n];if(!prev||dt.t<prev.date.t)found[p.n]={n:p.n,date:dt,lang:vi.language||'',isbn};
+    }
+  }
+  if(!ok)throw new Error('offline');
+  s.radar={checked:Date.now(),items:Object.values(found).sort((a,b)=>a.n-b.n)};
+}
+function radarItems(){
+  const out=[];
+  for(const s of S.series){
+    const i=info(s);const have=n=>i.own.some(v=>v.n===n);const wished=n=>i.wish.some(v=>v.n===n);
+    const seen=new Set();
+    if(s.manualNext&&s.manualNext.n&&!have(+s.manualNext.n)){const dt=parseDate(s.manualNext.date);out.push({s,n:+s.manualNext.n,date:dt,manual:true,wish:wished(+s.manualNext.n)});seen.add(+s.manualNext.n)}
+    for(const it of(s.radar&&s.radar.items||[]))if(!have(it.n)&&!seen.has(it.n)){out.push({s,n:it.n,date:it.date,lang:it.lang,isbn:it.isbn,wish:wished(it.n)});seen.add(it.n)}
+  }
+  const now=midnight();
+  out.forEach(x=>{x.up=!x.date||x.date.t>=now;x.key=x.s.id+':'+x.n});
+  return out.sort((a,b)=>(a.date?a.date.t:9e15)-(b.date?b.date.t:9e15));
+}
+function radarNews(){const now=midnight();return radarItems().filter(x=>x.date&&x.date.d&&!(S.seen||{})[x.key]&&x.date.t<=now+14*DAY&&x.date.t>=now-30*DAY)}
+let radarRunning=false;
+async function radarAuto(force){
+  if(radarRunning)return 0;radarRunning=true;let n=0;
+  try{for(const s of S.series){
+    if(!needsRadar(s))continue;if(!force&&s.radar&&Date.now()-s.radar.checked<3*DAY)continue;
+    try{await radarCheck(s);n++;await DB.set(S)}catch(e){if(!force)break}
+    await new Promise(r=>setTimeout(r,force?350:1500));if(n>=(force?60:8))break;
+  }}finally{radarRunning=false}
+  if(n)softRender();return n;
+}
+function softRender(){const a=document.activeElement;if($('#layer').innerHTML||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))return;if(['collectie','wishlist','stats'].includes(view.v))render();else if(view.v==='reeks'){const s=S.series.find(x=>x.id===view.sid);const r=$('#radarsec');if(s&&r)r.innerHTML=radarSecHTML(s)}}
+function radarRow(x,showSeries){
+  const when=x.date?(x.up?`verschijnt ${fmtDate(x.date)}`:`uit sinds ${fmtDate(x.date)}`):'datum onbekend';
+  return `<div class="rr"><div class="rd8 ${x.up?'':'out'}">${x.date&&x.date.d?`<b>${x.date.d}</b>${MON[x.date.m-1]}`:x.date&&x.date.m?`<b>${MON[x.date.m-1]}</b>${x.date.y}`:'<b>?</b>'}</div>
+  <div class="grow">${showSeries?`<b>${esc(x.s.title)}</b> · `:''}vol. ${x.n}<div class="small mute">${when}${x.lang?' · '+(x.lang==='nl'?'Nederlands':'Engels'):''}${x.manual?' · zelf ingevuld':''}</div></div>
+  ${x.wish?'<span class="small" style="color:var(--acc2);font-weight:900">★ op wishlist</span>':`<button class="btn ghost" style="min-height:40px;padding:4px 10px;font-size:13px" data-act="radarwish" data-id="${x.s.id}" data-n="${x.n}">★ Wishlist</button>`}</div>`;
+}
+function radarSecHTML(s){
+  const items=radarItems().filter(x=>x.s===s);const mn=s.manualNext||{};
+  return `<h3>Release-radar</h3>
+  ${items.length?items.map(x=>radarRow(x,false)).join(''):`<p class="small mute" style="margin:0">${s.radar?'Nog geen volgend volume gevonden.':needsRadar(s)?'Nog niet gecheckt.':'Reeks is compleet, niets meer te verwachten.'}</p>`}
+  ${s.radar?`<p class="small mute">Laatst gecheckt: ${new Date(s.radar.checked).toLocaleDateString('nl-BE')}</p>`:''}
+  <details style="margin-top:8px"><summary class="small" style="font-weight:700;cursor:pointer;min-height:32px">Zelf een datum invullen</summary>
+   <div class="row" style="margin-top:6px"><div style="flex:0 0 90px"><label class="f" for="mn-n">Volume</label><input id="mn-n" data-mn="n" type="number" inputmode="numeric" min="1" value="${esc(mn.n||'')}" placeholder="${info(s).maxOwn+1}"></div><div class="grow" style="flex:1 1 150px"><label class="f" for="mn-d">Verschijnt op</label><input id="mn-d" data-mn="date" type="date" value="${esc(mn.date||'')}"></div></div></details>
+  <button class="btn full" style="margin-top:12px" data-act="radarone">Nu checken</button>`;
+}
+
+/* ---------- ook als anime ---------- */
+const AF='id type format status season seasonYear episodes title{romaji english} coverImage{medium} siteUrl nextAiringEpisode{episode airingAt} externalLinks{site url type}';
+const ANQ=`query($id:Int){Media(id:$id,type:MANGA){relations{edges{relationType node{${AF} relations{edges{relationType node{${AF}}}}}}}}}`;
+const FMT={TV:'Serie',TV_SHORT:'Korte serie',MOVIE:'Film',ONA:'Online serie',OVA:'OVA',SPECIAL:'Special'};
+const SEA={WINTER:'winter',SPRING:'lente',SUMMER:'zomer',FALL:'herfst'};
+const AST={FINISHED:'Afgelopen',RELEASING:'Loopt nu',NOT_YET_RELEASED:'Aangekondigd',HIATUS:'Gepauzeerd',CANCELLED:'Stopgezet'};
+const animeBusy={};
+async function animeCheck(s){
+  if(!s.anilistId)await enrich(s,true);
+  if(!s.anilistId){s.anime={checked:Date.now(),list:[]};return}
+  const j=await fetchJSON('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:ANQ,variables:{id:s.anilistId}})});
+  const edges=(j.data&&j.data.Media&&j.data.Media.relations&&j.data.Media.relations.edges)||[];
+  const map={};
+  const add=n=>{if(!n||n.type!=='ANIME'||!FMT[n.format]||map[n.id])return;
+    const st={};(n.externalLinks||[]).filter(l=>l.type==='STREAMING'&&/^https:\/\//.test(l.url)).forEach(l=>{if(!st[l.site])st[l.site]=l.url});
+    map[n.id]={id:n.id,title:n.title.english||n.title.romaji,format:n.format,status:n.status,season:n.season,year:n.seasonYear,eps:n.episodes,cover:n.coverImage&&n.coverImage.medium||'',url:n.siteUrl,
+      next:n.nextAiringEpisode?{ep:n.nextAiringEpisode.episode,at:n.nextAiringEpisode.airingAt*1000}:null,streams:Object.entries(st).map(([site,url])=>({site,url}))}};
+  for(const e of edges){if(!e.node||e.node.type!=='ANIME')continue;add(e.node);for(const e2 of(e.node.relations?e.node.relations.edges:[]))if(['SEQUEL','PREQUEL'].includes(e2.relationType))add(e2.node)}
+  s.anime={checked:Date.now(),list:Object.values(map).sort((a,b)=>(a.year||9999)-(b.year||9999)||a.id-b.id)};
+}
+function animeSecHTML(s){
+  const h='<h3>Ook als anime</h3>';
+  if(!s.anime)return h+`<p class="small mute" style="margin:0">${animeBusy[s.id]?'Even kijken of er een anime van bestaat…':'Nog niet opgezocht.'}</p><button class="btn full" style="margin-top:10px" data-act="animeload">Zoek anime</button>`;
+  const L=s.anime.list;
+  if(!L.length)return h+`<p class="small mute" style="margin:0">Geen anime-versie gevonden${s.anilistId?'':' (reeks niet herkend in AniList)'}.</p><button class="btn full" style="margin-top:10px" data-act="animeload">Opnieuw zoeken</button>`;
+  const w=s.watch||{};
+  return h+`<p class="small mute" style="margin:0 0 4px">${L.length} ${L.length===1?'adaptatie':'adaptaties'}, oudste eerst.</p>`+L.map(a=>{const my=w[a.id]||{};
+    const meta=[FMT[a.format],a.season&&a.year?`${SEA[a.season]} ${a.year}`:a.year,a.eps?`${a.eps} afl.`:''].filter(Boolean).join(' · ');
+    const nxt=a.next?` · afl. ${a.next.ep} op ${new Date(a.next.at).toLocaleDateString('nl-BE',{day:'numeric',month:'short'})}`:'';
+    return `<div class="an"><div class="cov">${coverHTML(a.cover,'')}</div><div>
+     <b>${esc(a.title)}</b><div class="small mute">${esc(meta)}</div><div class="small"><span class="st8 ${a.status==='RELEASING'?'live':''}">${AST[a.status]||''}</span>${esc(nxt)}</div>
+     ${a.streams.length?`<div class="small" style="margin-top:6px">Kijk op: ${a.streams.map(x=>`<a class="lk" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.site)}</a>`).join(' ')}</div>`:''}
+     <div class="seg sm" style="margin-top:8px">${[['wil','Wil ik zien'],['kijk','Kijk ik'],['gezien','Gezien']].map(([k,l])=>`<button class="${my.st===k?'on':''}" data-act="aw" data-a="${a.id}" data-s="${k}">${l}</button>`).join('')}</div>
+     <label class="row small" style="margin-top:8px;gap:8px;font-weight:700">Mijn score <select data-awscore="${a.id}" style="width:auto;min-height:38px;padding:4px 8px">${['–',1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n==='–'?0:n}" ${(my.score||0)==(n==='–'?0:n)?'selected':''}>${n}</option>`).join('')}</select></label>
+    </div></div>`}).join('')+`<p class="small mute" style="margin:10px 0 0">Welke diensten een anime aanbieden verschilt per land. Check even of hij in België te zien is.</p>`;
+}
+function animeMaybe(s,force){
+  if(animeBusy[s.id])return;if(!force&&s.anime&&Date.now()-s.anime.checked<14*DAY)return;
+  animeBusy[s.id]=true;const el=$('#animesec');if(el)el.innerHTML=animeSecHTML(s);
+  animeCheck(s).then(()=>DB.set(S)).catch(()=>{if(force)toast('Geen verbinding met AniList')}).finally(()=>{animeBusy[s.id]=false;const e2=$('#animesec');if(e2&&view.sid===s.id)e2.innerHTML=animeSecHTML(s);checkBadges()});
+}
+
 function searchUI(){
   sheet('Zoek op titel',`<div class="row"><input id="sq" type="search" placeholder="Titel van de reeks" class="grow" style="flex:1" autocomplete="off"><button class="btn sec" data-act="sgo">Zoek</button></div><div id="sres"><p class="small mute">Werkt met Engelse en Japanse titels.</p></div>`);
   setTimeout(()=>{const i=$('#sq');i&&i.focus()},250);
@@ -740,6 +875,12 @@ document.addEventListener('click',async e=>{
    case 'sharewish':{const txt=wishText();if(navigator.share){try{await navigator.share({title:'Manga-wishlist',text:txt});break}catch(err){if(err.name==='AbortError')break}}
      try{await navigator.clipboard.writeText(txt);toast('Wishlist gekopieerd')}catch(err){sheet('Wishlist',`<pre class="sharetxt">${esc(txt)}</pre>`)}break}
    case 'theme':S.profile.theme=a.dataset.t;save();break;
+   case 'radarnow':if(radarRunning){toast('Radar is al bezig');break}toast('Radar checkt je reeksen…');{const n=await radarAuto(true);toast(n?`${n} ${n===1?'reeks':'reeksen'} gecheckt`:'Niets om te checken, of geen internet');render()}break;
+   case 'radarone':if(s){a.textContent='Bezig…';try{await radarCheck(s);await DB.set(S);toast('Radar bijgewerkt')}catch(err){toast('Geen verbinding met Google Books')}const r=$('#radarsec');if(r)r.innerHTML=radarSecHTML(s)}break;
+   case 'radarwish':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){addVol(ss,{n:+a.dataset.n,status:'wish'});ss.updated=Date.now();await save();toast(`Vol. ${a.dataset.n} op je wishlist`);const r=$('#radarsec');if(r&&view.v==='reeks')r.innerHTML=radarSecHTML(ss)}break}
+   case 'radarseen':S.seen=S.seen||{};radarNews().forEach(x=>S.seen[x.key]=1);save();break;
+   case 'animeload':if(s)animeMaybe(s,true);break;
+   case 'aw':if(s){s.watch=s.watch||{};const w=s.watch[a.dataset.a]||(s.watch[a.dataset.a]={});w.st=w.st===a.dataset.s?'':a.dataset.s;await DB.set(S);const el=$('#animesec');if(el)el.innerHTML=animeSecHTML(s);checkBadges();$('#plchip').innerHTML=`<span>PL ${fmtN(totals().pl)}</span>`}break;
    case 'export':exportJSON();break;
    case 'csv':exportCSV();break;
    case 'wipe':if(await ask('Alles wissen?','Je hele collectie wordt verwijderd van deze iPhone. Maak eerst een back-up.','Alles wissen',true)){S=blank();await save();go('collectie')}break;
@@ -753,11 +894,14 @@ document.addEventListener('input',e=>{
   if(el.id==='pname'){S.profile.name=el.value;DB.set(S);$('#who').textContent=el.value?`${el.value}'s collectie`:'Mijn collectie';return}
   const s=view.sid&&S.series.find(x=>x.id===view.sid);
   if(el.dataset.sf&&s){const k=el.dataset.sf;if(k==='total')s.total=parseInt(el.value,10)||0;else if(k==='genres')s.genres=el.value.split(',').map(x=>x.trim()).filter(Boolean);else s[k]=el.value;s.updated=Date.now();DB.set(S);return}
+  if(el.dataset.mn&&s){s.manualNext=s.manualNext||{};s.manualNext[el.dataset.mn]=el.value;DB.set(S);return}
   if(el.dataset.vf){const v=curVol();if(!v)return;const k=el.dataset.vf;v[k]=k==='read'?el.checked:el.value;DB.set(S);return}
 });
 document.addEventListener('change',async e=>{
   const el=e.target;
   if(el.id==='sort'){filt.sort=el.value;render();return}
+  if(el.dataset.awscore){const s=S.series.find(x=>x.id===view.sid);if(s){s.watch=s.watch||{};(s.watch[el.dataset.awscore]||(s.watch[el.dataset.awscore]={})).score=+el.value;DB.set(S)}return}
+  if(el.dataset.mn){const s=S.series.find(x=>x.id===view.sid);const r=$('#radarsec');if(s&&r&&el.dataset.mn==='date'){r.innerHTML=radarSecHTML(s)}return}
   if(el.dataset.sf==='total'||el.dataset.sf==='title'){save();return}
   if(el.dataset.vf==='read'){await save();return}
   if(el.dataset.vf){checkBadges();return}
@@ -779,6 +923,7 @@ document.addEventListener('change',async e=>{
   view=routeFromHash();if(view.v==='reeks'&&!S.series.some(x=>x.id===view.sid))view={v:'collectie',sid:null};
   history.replaceState(view,'',location.hash||'#collectie');
   render();
+  setTimeout(()=>radarAuto(false),2500);
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }

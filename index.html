@@ -107,6 +107,8 @@ label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .vol.miss{opacity:.45;border-style:dotted}
 .vol .rd{position:absolute;right:3px;bottom:3px;width:18px;height:18px;border-radius:50%;background:var(--good);border:2px solid #000}
 .vol .st{position:absolute;top:2px;right:4px;font-size:13px}
+.vol .ln{position:absolute;left:2px;top:2px;font:900 9px/1 var(--fb);font-style:normal;background:var(--acc2);color:var(--onacc);border:2px solid #000;padding:2px 3px}
+.chip.gp b{color:var(--acc2)}
 .vol.add{border-style:dashed;color:var(--mute);font-size:26px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--mute);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:18px;border:2px solid var(--line);vertical-align:-4px;margin-right:5px}
@@ -214,7 +216,7 @@ pre.sharetxt{white-space:pre-wrap;background:var(--panel);border:2px solid var(-
 <div id="layer"></div>
 <script>
 {
-const VERSION='1.2';
+const VERSION='1.3';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -357,7 +359,10 @@ function vColl(t){
   const sorts={recent:(a,b)=>(b[0].updated||0)-(a[0].updated||0),az:(a,b)=>a[0].title.localeCompare(b[0].title,'nl'),meeste:(a,b)=>b[1].own.length-a[1].own.length,score:(a,b)=>(b[0].score||0)-(a[0].score||0)};
   list=[...list].sort(sorts[filt.sort]);
   const chip=(k,l)=>`<button class="chip ${filt.f===k?'on':''}" data-act="filt" data-f="${k}">${l}</button>`;
-  return banners.join('')+`<h2>${fmtN(t.own)} ${t.own===1?'volume':'volumes'} · ${t.series} ${t.series===1?'reeks':'reeksen'}</h2>
+  const loans=S.vols.filter(v=>v.status==='own'&&v.loanTo).sort((a,b)=>String(a.loanSince||'').localeCompare(String(b.loanSince||'')));
+  const loanHTML=loans.length?`<div class="sect panel"><h3>Uitgeleend (${loans.length})</h3>${loans.map(v=>{const ss=S.series.find(x=>x.id===v.sid)||{};const dd=v.loanSince?Math.floor((midnight()-new Date(v.loanSince+'T00:00').getTime())/DAY):null;
+    return `<div class="rr"><div class="grow"><b>${esc(ss.title)}${v.n?' vol. '+v.n:''}</b><div class="small mute">bij ${esc(v.loanTo)}${dd!==null?` · ${dd===0?'sinds vandaag':dd===1?'sinds gisteren':dd+' dagen'}`:''}</div></div><button class="btn sec" style="min-height:40px;padding:4px 10px;font-size:13px" data-act="returned" data-id="${v.id}">Teruggekregen</button></div>`}).join('')}</div>`:'';
+  return banners.join('')+loanHTML+`<h2>${fmtN(t.own)} ${t.own===1?'volume':'volumes'} · ${t.series} ${t.series===1?'reeks':'reeksen'}</h2>
   <div class="row"><input id="q" type="search" placeholder="Zoek in je collectie" value="${esc(filt.q)}" class="grow" style="flex:1 1 180px">
   <select id="sort" style="flex:0 0 130px" aria-label="Sorteren">${[['recent','Recent'],['az','A-Z'],['meeste','Meeste'],['score','Score']].map(([k,l])=>`<option value="${k}" ${filt.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="chips" style="margin-top:10px">${chip('alles','Alles')}${chip('bezig','Bezig')}${chip('gaten','Met gaten')}${chip('compleet','Compleet')}${chip('ongelezen','Nog lezen')}</div>
@@ -372,7 +377,7 @@ function vSeries(s){
   const byN={};i.vs.forEach(v=>{if(v.n>0)byN[v.n]=v});
   const tiles=[];
   for(let n=1;n<=N;n++){const v=byN[n];const cls=v?(v.status==='own'?'own':'wish'):'miss';
-    tiles.push(`<button class="vol ${cls}" data-act="vol" data-n="${n}" aria-label="Volume ${n}">${v&&v.cover?`<img src="${esc(v.cover)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span>${n}</span>${v&&v.read?'<i class="rd" title="gelezen"></i>':''}${cls==='wish'?'<i class="st">★</i>':''}</button>`)}
+    tiles.push(`<button class="vol ${cls}" data-act="vol" data-n="${n}" aria-label="Volume ${n}">${v&&v.cover?`<img src="${esc(v.cover)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span>${n}</span>${v&&v.read?'<i class="rd" title="gelezen"></i>':''}${v&&v.loanTo?'<i class="ln" title="uitgeleend">UIT</i>':''}${cls==='wish'?'<i class="st">★</i>':''}</button>`)}
   if(!s.total)tiles.push(`<button class="vol add" data-act="vol" data-n="${N+1}" aria-label="Volgend volume">+</button>`);
   const loose=i.vs.filter(v=>!(v.n>0));
   return `<button class="back" data-act="back">${I.back} Collectie</button>
@@ -383,8 +388,7 @@ function vSeries(s){
   </div></div>
   <div class="sect panel">
    <h3>Volumes</h3>
-   ${i.gaps.length?`<p class="small" style="margin:0 0 4px"><b style="color:var(--acc)">Ontbreekt:</b> ${i.gaps.join(', ')}</p>`:''}
-   ${i.todo.length&&s.total?`<p class="small mute" style="margin:0 0 4px">Nog te halen: ${rangeText(i.todo)}</p>`:''}
+   ${(()=>{const miss=[...i.gaps,...(s.total?i.todo:[])].filter(n=>!i.wish.some(v=>v.n===n));return miss.length?`<p class="small" style="margin:0 0 4px"><b style="color:var(--acc)">Ontbreekt</b> · tik om op je wishlist te zetten</p><div class="chips" style="flex-wrap:wrap;overflow:visible">${miss.slice(0,40).map(n=>`<button class="chip gp" data-act="gapwish" data-id="${s.id}" data-n="${n}">${n} <b>+★</b></button>`).join('')}${miss.length>1?`<button class="chip on" data-act="gapwishall" data-id="${s.id}">Alles op wishlist</button>`:''}</div>`:''})()}
    <div class="vols">${tiles.join('')}</div>
    <div class="legend"><span><i style="background:var(--acc)"></i>In bezit</span><span><i style="border-style:dashed"></i>Wishlist</span><span><i style="opacity:.5;border-style:dotted"></i>Ontbreekt</span><span><i style="background:var(--good);border-radius:50%;width:14px;height:14px"></i>Gelezen</span></div>
    ${loose.length?`<p class="small mute">Zonder nummer: ${loose.map(v=>`<button class="chip" data-act="volid" data-id="${v.id}">${esc(v.title||'volume')}</button>`).join(' ')}</p>`:''}
@@ -428,7 +432,7 @@ function vWish(){
    <div><h3>${esc(x.s.title)}</h3>
    ${x.wish.length?`<div class="small"><b style="color:var(--acc2)">Gewenst:</b> vol. ${rangeText(x.wish)}</div>`:''}
    ${x.loose.length?`<div class="small"><b style="color:var(--acc2)">Gewenst:</b> ${x.loose.map(v=>esc(v.title||'volume')).join(', ')}</div>`:''}
-   ${x.gaps.length?`<div class="small"><b style="color:var(--acc)">Ontbreekt:</b> vol. ${rangeText(x.gaps)}</div>`:''}</div></div>`).join('')}`;
+   ${x.gaps.length?`<div class="small"><b style="color:var(--acc)">Ontbreekt</b> · tik om toe te voegen:</div><div class="chips" style="flex-wrap:wrap;overflow:visible;padding-bottom:0">${x.gaps.map(n=>`<button class="chip gp" data-act="gapwish" data-id="${x.s.id}" data-n="${n}">${n} <b>+★</b></button>`).join('')}</div>`:''}</div></div>`).join('')}`;
 }
 function wishText(){
   const d=wishData();const nm=S.profile.name;
@@ -800,6 +804,9 @@ function volSheet(s,n,vid){
   <label class="f" style="margin-top:0">Status</label>
   <div class="seg"><button class="${st==='own'?'on':''}" data-act="vst" data-s="own">In bezit</button><button class="${st==='wish'?'on':''}" data-act="vst" data-s="wish">Wishlist</button><button class="${st==='none'?'on':''}" data-act="vst" data-s="none">Niet</button></div>
   ${v?`<label class="row" style="margin-top:14px;font-weight:700;gap:10px;min-height:44px"><input type="checkbox" data-vf="read" style="width:24px;min-height:24px" ${v.read?'checked':''}> Gelezen</label>
+  ${v.status==='own'?`<label class="f" for="v-loan">Uitgeleend aan</label><div class="row"><input id="v-loan" data-vf="loanTo" list="loanppl" value="${esc(v.loanTo||'')}" placeholder="Naam van een vriend" autocomplete="off" class="grow" style="flex:1 1 160px">${v.loanTo?`<button class="btn sec" data-act="returned" data-id="${v.id}">Teruggekregen</button>`:''}</div>
+  <datalist id="loanppl">${[...new Set(S.vols.map(x=>x.loanTo||x.lastLoan).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  ${v.loanTo&&v.loanSince?`<p class="small mute" style="margin:6px 0 0">Uitgeleend sinds ${esc(fmtDate(parseDate(v.loanSince)))}</p>`:''}`:''}
   <div class="row" style="align-items:start;margin-top:6px"><div class="cov" style="width:84px;box-shadow:3px 3px 0 var(--sh)">${coverHTML(v.cover,'geen foto',false)}</div>
   <div class="grow"><label class="btn full" style="cursor:pointer">${I.cam.replace('viewBox','width="22" height="22" viewBox')} Foto van de cover<input type="file" accept="image/*" capture="environment" data-act-file="vphoto" hidden></label>
   <label class="f" for="v-price">Prijs (€)</label><input id="v-price" data-vf="price" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(v.price)}"></div></div>
@@ -823,8 +830,8 @@ async function exportJSON(){
 }
 async function exportCSV(){
   const q=x=>`"${String(x??'').replace(/"/g,'""')}"`;
-  const rows=[['Reeks','Volume','Status','Gelezen','ISBN','Prijs','Commentaar','Score reeks']];
-  S.vols.forEach(v=>{const s=S.series.find(x=>x.id===v.sid)||{};rows.push([s.title,v.n||'',v.status==='own'?'In bezit':'Wishlist',v.read?'ja':'nee',v.isbn,v.price,v.note,s.score||''])});
+  const rows=[['Reeks','Volume','Status','Gelezen','ISBN','Prijs','Commentaar','Score reeks','Uitgeleend aan','Uitgeleend sinds']];
+  S.vols.forEach(v=>{const s=S.series.find(x=>x.id===v.sid)||{};rows.push([s.title,v.n||'',v.status==='own'?'In bezit':'Wishlist',v.read?'ja':'nee',v.isbn,v.price,v.note,s.score||'',v.loanTo||'',v.loanSince||''])});
   await shareOrDownload(`mangakast-${today()}.csv`,'text/csv','﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'));
 }
 async function importJSON(file){
@@ -878,6 +885,9 @@ document.addEventListener('click',async e=>{
    case 'radarnow':if(radarRunning){toast('Radar is al bezig');break}toast('Radar checkt je reeksen…');{const n=await radarAuto(true);toast(n?`${n} ${n===1?'reeks':'reeksen'} gecheckt`:'Niets om te checken, of geen internet');render()}break;
    case 'radarone':if(s){a.textContent='Bezig…';try{await radarCheck(s);await DB.set(S);toast('Radar bijgewerkt')}catch(err){toast('Geen verbinding met Google Books')}const r=$('#radarsec');if(r)r.innerHTML=radarSecHTML(s)}break;
    case 'radarwish':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){addVol(ss,{n:+a.dataset.n,status:'wish'});ss.updated=Date.now();await save();toast(`Vol. ${a.dataset.n} op je wishlist`);const r=$('#radarsec');if(r&&view.v==='reeks')r.innerHTML=radarSecHTML(ss)}break}
+   case 'returned':{const v=S.vols.find(x=>x.id===a.dataset.id);if(v){v.lastLoan=v.loanTo;v.loanTo='';v.loanSince='';await save();toast('Terug in je kast!');if($('#layer').innerHTML){const ss=S.series.find(x=>x.id===v.sid);if(ss)volSheet(ss,v.n,v.id)}}break}
+   case 'gapwish':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){addVol(ss,{n:+a.dataset.n,status:'wish'});await save();toast(`Vol. ${a.dataset.n} op je wishlist`)}break}
+   case 'gapwishall':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){const i=info(ss);const miss=[...i.gaps,...(ss.total?i.todo:[])].filter(n=>!i.wish.some(v=>v.n===n));miss.forEach(n=>addVol(ss,{n,status:'wish'}));await save();toast(`${miss.length} volumes op je wishlist`)}break}
    case 'radarseen':S.seen=S.seen||{};radarNews().forEach(x=>S.seen[x.key]=1);save();break;
    case 'animeload':if(s)animeMaybe(s,true);break;
    case 'aw':if(s){s.watch=s.watch||{};const w=s.watch[a.dataset.a]||(s.watch[a.dataset.a]={});w.st=w.st===a.dataset.s?'':a.dataset.s;await DB.set(S);const el=$('#animesec');if(el)el.innerHTML=animeSecHTML(s);checkBadges();$('#plchip').innerHTML=`<span>PL ${fmtN(totals().pl)}</span>`}break;
@@ -895,7 +905,7 @@ document.addEventListener('input',e=>{
   const s=view.sid&&S.series.find(x=>x.id===view.sid);
   if(el.dataset.sf&&s){const k=el.dataset.sf;if(k==='total')s.total=parseInt(el.value,10)||0;else if(k==='genres')s.genres=el.value.split(',').map(x=>x.trim()).filter(Boolean);else s[k]=el.value;s.updated=Date.now();DB.set(S);return}
   if(el.dataset.mn&&s){s.manualNext=s.manualNext||{};s.manualNext[el.dataset.mn]=el.value;DB.set(S);return}
-  if(el.dataset.vf){const v=curVol();if(!v)return;const k=el.dataset.vf;v[k]=k==='read'?el.checked:el.value;DB.set(S);return}
+  if(el.dataset.vf){const v=curVol();if(!v)return;const k=el.dataset.vf;v[k]=k==='read'?el.checked:el.value;if(k==='loanTo'){v.loanTo=el.value.trim()?el.value:'';v.loanSince=v.loanTo?(v.loanSince||today()):''}DB.set(S);return}
 });
 document.addEventListener('change',async e=>{
   const el=e.target;
@@ -904,6 +914,7 @@ document.addEventListener('change',async e=>{
   if(el.dataset.mn){const s=S.series.find(x=>x.id===view.sid);const r=$('#radarsec');if(s&&r&&el.dataset.mn==='date'){r.innerHTML=radarSecHTML(s)}return}
   if(el.dataset.sf==='total'||el.dataset.sf==='title'){save();return}
   if(el.dataset.vf==='read'){await save();return}
+  if(el.dataset.vf==='loanTo'){const v=curVol();if(v&&v.loanTo)v.loanTo=v.loanTo.trim();await save();const s=S.series.find(x=>x.id===view.sid);if(v&&s&&$('#layer').innerHTML)volSheet(s,v.n,v.id);return}
   if(el.dataset.vf){checkBadges();return}
   const fa=el.dataset.actFile;if(!fa||!el.files||!el.files[0])return;const f=el.files[0];
   if(fa==='barcodephoto')return decodePhoto(f);

@@ -216,7 +216,7 @@ pre.sharetxt{white-space:pre-wrap;background:var(--panel);border:2px solid var(-
 <div id="layer"></div>
 <script>
 {
-const VERSION='1.3';
+const VERSION='1.4';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -392,6 +392,7 @@ function vSeries(s){
    <div class="vols">${tiles.join('')}</div>
    <div class="legend"><span><i style="background:var(--acc)"></i>In bezit</span><span><i style="border-style:dashed"></i>Wishlist</span><span><i style="opacity:.5;border-style:dotted"></i>Ontbreekt</span><span><i style="background:var(--good);border-radius:50%;width:14px;height:14px"></i>Gelezen</span></div>
    ${loose.length?`<p class="small mute">Zonder nummer: ${loose.map(v=>`<button class="chip" data-act="volid" data-id="${v.id}">${esc(v.title||'volume')}</button>`).join(' ')}</p>`:''}
+   ${i.gaps.length?`<button class="btn full" style="margin-top:14px" data-act="fillseries">Heb je vol. ${rangeText(i.gaps).length>14?'1–'+(i.maxOwn-1):rangeText(i.gaps)} ook? Vink ze aan</button>`:''}
    <div class="row" style="margin-top:14px"><button class="btn sec grow" data-act="range">Meerdere volumes</button><button class="btn grow" data-act="allread">Alles gelezen</button></div>
   </div>
   <div class="sect panel" id="radarsec">${radarSecHTML(s)}</div>
@@ -604,7 +605,39 @@ async function savePending(){
   addVol(s,{n:p.n,isbn:p.isbn,status:p.status,read:p.read,cover:p.cover});
   pending=null;await save();
   toast(`${s.title}${p.n?' vol. '+p.n:''} toegevoegd!`);
+  if(p.status==='own'&&maybeFill(s,p.n,p.fromScan&&cam.on))return;
   if(p.fromScan&&cam.on)resumeScan();else{closeLayer();go('reeks',s.id)}
+}
+/* vorige volumes in één keer aanvullen */
+let fillCtx=null;
+const missingBelow=(s,n)=>{const own=new Set(volsOf(s.id).filter(v=>v.status==='own').map(v=>v.n));const m=[];for(let k=1;k<n;k++)if(!own.has(k))m.push(k);return m};
+function maybeFill(s,n,fromScan){
+  if(!(n>1)||n<=(s.askedFill||0))return false;const missing=missingBelow(s,n);if(!missing.length)return false;
+  fillCtx={sid:s.id,n,missing,sel:new Set(missing),fromScan,where:fromScan?'#scanres':'#sb'};
+  const t=$(fillCtx.where);if(!t)return false;
+  t.innerHTML=`<div class="panel found flash" style="grid-template-columns:1fr"><div><h3>Heb je ook vol. ${rangeText(missing)}?</h3><p class="small mute" style="margin:0">Dan zet ik ze meteen in je kast.</p></div>
+  <div class="row"><button class="btn pri grow" data-act="fillall">Ja, allemaal</button><button class="btn sec grow" data-act="fillpick">Kies zelf</button><button class="btn grow" data-act="fillno">Nee</button></div></div>`;
+  t.scrollIntoView({behavior:'smooth',block:'nearest'});return true;
+}
+function fillPickHTML(){
+  const c=fillCtx;
+  return `<p class="small" style="margin-top:0">Tik de volumes aan die je <b>niet</b> hebt. Roze = in bezit.</p>
+  <div class="row" style="margin-bottom:10px"><button class="chip" data-act="fillsel" data-v="1">Alles aan</button><button class="chip" data-act="fillsel" data-v="0">Alles uit</button></div>
+  <div class="vols">${c.missing.map(n=>`<button class="vol ${c.sel.has(n)?'own':'miss'}" data-act="filltog" data-n="${n}" aria-pressed="${c.sel.has(n)}"><span>${n}</span></button>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="btn grow" data-act="fillno">Annuleer</button><button class="btn pri grow" data-act="fillsave">${c.sel.size} toevoegen</button></div>`;
+}
+function fillPickOpen(){
+  const t=$(fillCtx.where);
+  if(fillCtx.fromScan&&t){t.innerHTML=`<div class="panel" style="padding:14px;margin-top:14px">${fillPickHTML()}</div>`;return}
+  const s=S.series.find(x=>x.id===fillCtx.sid);fillCtx.where='#sb';sheet(`${s?s.title:''}: vorige volumes`,fillPickHTML());
+}
+function fillRefresh(){const t=$(fillCtx.where);if(!t)return;if(fillCtx.fromScan)t.innerHTML=`<div class="panel" style="padding:14px;margin-top:14px">${fillPickHTML()}</div>`;else t.innerHTML=fillPickHTML()}
+async function fillFinish(nums){
+  const c=fillCtx;fillCtx=null;const s=S.series.find(x=>x.id===c.sid);if(!s)return;
+  if(nums){nums.forEach(n=>addVol(s,{n,status:'own'}));s.updated=Date.now();toast(`${nums.length} volumes toegevoegd`)}
+  else s.askedFill=Math.max(s.askedFill||0,c.n);
+  await save();
+  if(c.fromScan&&cam.on)resumeScan();else{closeLayer();go('reeks',s.id)}
 }
 
 /* ---------- opzoeken ---------- */
@@ -792,7 +825,7 @@ async function manualSave(){
   const t=$('#m-series').value.trim();if(!t){toast('Geef de reeks een naam');return}
   const s=ensureSeries(t);const n=parseInt($('#m-n').value,10)||null;
   addVol(s,{n,status:$('#m-st .on').dataset.s,cover:mPhoto});if(mPhoto&&!s.cover)s.cover=mPhoto;
-  mPhoto='';await save();closeLayer();toast('Toegevoegd!');go('reeks',s.id);
+  const st=$('#m-st .on').dataset.s;mPhoto='';await save();toast('Toegevoegd!');if(st==='own'&&maybeFill(s,n,false))return;closeLayer();go('reeks',s.id);
 }
 function readImg(file,max=520){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 
@@ -888,6 +921,13 @@ document.addEventListener('click',async e=>{
    case 'returned':{const v=S.vols.find(x=>x.id===a.dataset.id);if(v){v.lastLoan=v.loanTo;v.loanTo='';v.loanSince='';await save();toast('Terug in je kast!');if($('#layer').innerHTML){const ss=S.series.find(x=>x.id===v.sid);if(ss)volSheet(ss,v.n,v.id)}}break}
    case 'gapwish':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){addVol(ss,{n:+a.dataset.n,status:'wish'});await save();toast(`Vol. ${a.dataset.n} op je wishlist`)}break}
    case 'gapwishall':{const ss=S.series.find(x=>x.id===a.dataset.id);if(ss){const i=info(ss);const miss=[...i.gaps,...(ss.total?i.todo:[])].filter(n=>!i.wish.some(v=>v.n===n));miss.forEach(n=>addVol(ss,{n,status:'wish'}));await save();toast(`${miss.length} volumes op je wishlist`)}break}
+   case 'fillall':if(fillCtx)fillFinish([...fillCtx.missing]);break;
+   case 'fillno':if(fillCtx)fillFinish(null);else closeLayer();break;
+   case 'fillpick':if(fillCtx)fillPickOpen();break;
+   case 'filltog':if(fillCtx){const n=+a.dataset.n;fillCtx.sel.has(n)?fillCtx.sel.delete(n):fillCtx.sel.add(n);fillRefresh()}break;
+   case 'fillsel':if(fillCtx){fillCtx.sel=a.dataset.v==='1'?new Set(fillCtx.missing):new Set();fillRefresh()}break;
+   case 'fillsave':if(fillCtx){if(!fillCtx.sel.size){fillFinish(null);break}fillFinish([...fillCtx.sel].sort((x,y)=>x-y))}break;
+   case 'fillseries':if(s){const i=info(s);fillCtx={sid:s.id,n:i.maxOwn,missing:i.gaps,sel:new Set(i.gaps),fromScan:false,where:'#sb',noAsk:true};fillPickOpen()}break;
    case 'radarseen':S.seen=S.seen||{};radarNews().forEach(x=>S.seen[x.key]=1);save();break;
    case 'animeload':if(s)animeMaybe(s,true);break;
    case 'aw':if(s){s.watch=s.watch||{};const w=s.watch[a.dataset.a]||(s.watch[a.dataset.a]={});w.st=w.st===a.dataset.s?'':a.dataset.s;await DB.set(S);const el=$('#animesec');if(el)el.innerHTML=animeSecHTML(s);checkBadges();$('#plchip').innerHTML=`<span>PL ${fmtN(totals().pl)}</span>`}break;
